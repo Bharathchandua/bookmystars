@@ -44,6 +44,40 @@ const VerticalPaperclipIcon = ({ size = 20, ...props }) => (
   </svg>
 );
 
+const MessageStatusTicks = ({ status }) => {
+  const s = (status || "").toUpperCase();
+  if (s === "SEEN" || s === "READ") {
+    // Double Hot-Pink Tick (#ee008f)
+    return (
+      <span title="Seen" style={{ display: "inline-flex", alignItems: "center", marginLeft: "4px" }}>
+        <svg width="16" height="11" viewBox="0 0 16 11" fill="none">
+          <path d="M1.5 5.5L4.5 8.5L10.5 2.5" stroke="#ee008f" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+          <path d="M6 5.5L9 8.5L15 2.5" stroke="#ee008f" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      </span>
+    );
+  }
+  if (s === "DELIVERED") {
+    // Double Gray Tick (#94a3b8)
+    return (
+      <span title="Delivered" style={{ display: "inline-flex", alignItems: "center", marginLeft: "4px" }}>
+        <svg width="16" height="11" viewBox="0 0 16 11" fill="none">
+          <path d="M1.5 5.5L4.5 8.5L10.5 2.5" stroke="#94a3b8" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+          <path d="M6 5.5L9 8.5L15 2.5" stroke="#94a3b8" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      </span>
+    );
+  }
+  // Single Gray Tick (#94a3b8) for SENT
+  return (
+    <span title="Sent" style={{ display: "inline-flex", alignItems: "center", marginLeft: "4px" }}>
+      <svg width="12" height="11" viewBox="0 0 12 11" fill="none">
+        <path d="M1.5 5.5L4.5 8.5L10.5 2.5" stroke="#94a3b8" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>
+    </span>
+  );
+};
+
 export default function ChatWindow({ 
   activeChat, 
   messages, 
@@ -58,6 +92,7 @@ export default function ChatWindow({
   const [inputText, setInputText] = useState("");
   const messagesEndRef = useRef(null);
   const typingDebounceRef = useRef(null);
+  const typingThrottleRef = useRef(0);
 
   // Auto-scroll to bottom of chat
   useEffect(() => {
@@ -68,11 +103,16 @@ export default function ChatWindow({
     const val = e.target.value;
     setInputText(val);
     if (onTyping) {
-      onTyping(true);
+      const now = Date.now();
+      if (now - typingThrottleRef.current > 2000) {
+        typingThrottleRef.current = now;
+        onTyping(true);
+      }
       if (typingDebounceRef.current) clearTimeout(typingDebounceRef.current);
       typingDebounceRef.current = setTimeout(() => {
         onTyping(false);
-      }, 2500);
+        typingThrottleRef.current = 0;
+      }, 3500);
     }
   };
 
@@ -82,6 +122,18 @@ export default function ChatWindow({
       if (onTyping) onTyping(false);
     };
   }, [activeChat?.id, onTyping]);
+
+  // Shoot Booking Request Dismiss State
+  const [isBookingWidgetDismissed, setIsBookingWidgetDismissed] = useState(false);
+  useEffect(() => {
+    setIsBookingWidgetDismissed(false);
+  }, [activeChat?.id]);
+
+  const isBookingRequester = Boolean(
+    activeChat.role === "Talent" ||
+    (activeChat.bookingRequest?.talentName && activeChat.bookingRequest.talentName === activeChat.name)
+  );
+  const isBookingRecipient = !isBookingRequester;
 
   const handleSend = () => {
     if (!inputText.trim()) return;
@@ -133,7 +185,11 @@ export default function ChatWindow({
             ) : (
               <p>
                 {activeChat.role} {activeChat.company && `· ${activeChat.company}`}
-                {activeChat.online && <span style={{ color: "#10b981", marginLeft: 6, fontWeight: 700 }}>• Online</span>}
+                {activeChat.online ? (
+                  <span style={{ color: "#10b981", marginLeft: 6, fontWeight: 700 }}>• Online</span>
+                ) : (
+                  <span style={{ color: "#94a3b8", marginLeft: 6, fontWeight: 600 }}>• Offline</span>
+                )}
               </p>
             )}
           </div>
@@ -169,139 +225,210 @@ export default function ChatWindow({
         </div>
       )}
 
-      {/* Director Shoot Booking Request Widget */}
-      {activeChat.bookingRequest && (
+      {/* Shoot Booking Request Widget - Clean White Talent Request Card Style */}
+      {activeChat.bookingRequest && !isBookingWidgetDismissed && (
         <div 
           style={{
             margin: "12px 16px",
-            padding: "18px 20px",
+            padding: "18px 22px",
             borderRadius: "16px",
-            background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%)",
-            color: "#ffffff",
-            boxShadow: "0 8px 24px rgba(30, 27, 75, 0.35)",
-            border: "1px solid rgba(255, 255, 255, 0.1)",
+            background: "#ffffff",
+            border: "1px solid #e2e8f0",
+            boxShadow: "0 4px 20px rgba(0, 0, 0, 0.05)",
             display: "flex",
             flexDirection: "column",
             gap: 14
           }}
           className="animate-fadeIn"
         >
-          {/* Header row with Icon, Title, and Status Badge */}
+          {/* Header row with Icon, Title, and Status Badge + Close 'X' Button */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
               <div style={{
-                width: 44,
-                height: 44,
-                borderRadius: "12px",
-                background: "linear-gradient(135deg, #ec4899, #8b5cf6)",
+                width: 48,
+                height: 48,
+                borderRadius: "14px",
+                background: "#fdf2f8",
+                color: "#db2777",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                boxShadow: "0 4px 12px rgba(236, 72, 153, 0.4)"
+                boxShadow: "0 2px 8px rgba(219, 39, 119, 0.12)",
+                flexShrink: 0
               }}>
-                <Film size={22} color="#ffffff" />
+                <Film size={22} color="#db2777" strokeWidth={2.2} />
               </div>
+
+              {/* Vertical divider matching talent request card */}
+              <div style={{ width: 1, height: 40, background: "#e2e8f0", flexShrink: 0 }} />
+
               <div>
-                <div style={{ fontWeight: 800, fontSize: 16, letterSpacing: "-0.2px", display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ fontWeight: 800, fontSize: 16, color: "#0f172a", letterSpacing: "-0.2px", display: "flex", alignItems: "center", gap: 8 }}>
                   <span>🎬 Shoot Booking Request</span>
-                  <span style={{ fontSize: 11, background: "rgba(255,255,255,0.2)", padding: "2px 8px", borderRadius: 10, fontWeight: 600 }}>
+                  <span style={{ fontSize: 11, background: "#f1f5f9", color: "#475569", padding: "2px 8px", borderRadius: 8, fontWeight: 700 }}>
                     #{activeChat.bookingRequest.id}
                   </span>
                 </div>
-                <div style={{ fontSize: 12.5, color: "#cbd5e1", marginTop: 2 }}>
-                  From Director: <strong>{activeChat.bookingRequest.professionalName || activeChat.name}</strong>
-                  {activeChat.bookingRequest.professionalCompany && ` (${activeChat.bookingRequest.professionalCompany})`}
+                <div style={{ fontSize: 13, color: "#64748b", marginTop: 3, fontWeight: 500 }}>
+                  {isBookingRequester ? (
+                    <>
+                      Sent to: <strong style={{ color: "#0f172a" }}>{activeChat.bookingRequest.talentName || activeChat.name}</strong>
+                      <span style={{ marginLeft: 6, fontSize: 11.5, background: "#fdf2f8", color: "#db2777", padding: "1px 7px", borderRadius: 6, fontWeight: 700 }}>Talent</span>
+                    </>
+                  ) : (
+                    <>
+                      From Director: <strong style={{ color: "#0f172a" }}>{activeChat.bookingRequest.professionalName || activeChat.name}</strong>
+                      {activeChat.bookingRequest.professionalCompany && ` (${activeChat.bookingRequest.professionalCompany})`}
+                    </>
+                  )}
                 </div>
               </div>
             </div>
 
-            <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               {activeChat.bookingRequest.status === "PENDING" && (
                 <span style={{
                   background: "#fef3c7",
                   color: "#92400e",
+                  border: "1px solid #fde68a",
                   padding: "6px 14px",
                   borderRadius: 20,
                   fontSize: 12,
-                  fontWeight: 800,
+                  fontWeight: 700,
                   display: "inline-flex",
                   alignItems: "center",
-                  gap: 5,
-                  boxShadow: "0 2px 6px rgba(254, 243, 199, 0.2)"
+                  gap: 5
                 }}>
-                  <Clock size={13} /> Action Required
+                  <Clock size={13} /> {isBookingRequester ? "Awaiting Talent Response" : "Action Required"}
                 </span>
               )}
               {activeChat.bookingRequest.status === "ACCEPTED" && (
                 <span style={{
                   background: "#dcfce7",
                   color: "#15803d",
+                  border: "1px solid #bbf7d0",
                   padding: "6px 14px",
                   borderRadius: 20,
                   fontSize: 12,
-                  fontWeight: 800,
+                  fontWeight: 700,
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 5
                 }}>
-                  <CheckCircle2 size={13} /> Shoot Confirmed
+                  <CheckCircle2 size={13} /> {isBookingRequester ? "Confirmed by Talent" : "Shoot Confirmed"}
                 </span>
               )}
               {activeChat.bookingRequest.status === "DECLINED" && (
                 <span style={{
                   background: "#fee2e2",
                   color: "#b91c1c",
+                  border: "1px solid #fecaca",
                   padding: "6px 14px",
                   borderRadius: 20,
                   fontSize: 12,
-                  fontWeight: 800,
+                  fontWeight: 700,
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 5
                 }}>
-                  <XCircle size={13} /> Declined
+                  <XCircle size={13} /> {isBookingRequester ? "Declined by Talent" : "Offer Declined"}
                 </span>
               )}
+              {activeChat.bookingRequest.status === "CANCELLED" && (
+                <span style={{
+                  background: "#f1f5f9",
+                  color: "#64748b",
+                  border: "1px solid #e2e8f0",
+                  padding: "6px 14px",
+                  borderRadius: 20,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5
+                }}>
+                  Request Cancelled
+                </span>
+              )}
+
+              {/* Close 'X' Button to dismiss request card */}
+              <button
+                type="button"
+                onClick={() => setIsBookingWidgetDismissed(true)}
+                title="Close booking card"
+                aria-label="Close booking request card"
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: "50%",
+                  border: "1px solid #e2e8f0",
+                  background: "#f8fafc",
+                  color: "#64748b",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  transition: "all 0.15s ease",
+                  flexShrink: 0,
+                  padding: 0
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = "#fee2e2";
+                  e.currentTarget.style.color = "#dc2626";
+                  e.currentTarget.style.borderColor = "#fca5a5";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = "#f8fafc";
+                  e.currentTarget.style.color = "#64748b";
+                  e.currentTarget.style.borderColor = "#e2e8f0";
+                }}
+              >
+                <X size={15} strokeWidth={2.5} />
+              </button>
             </div>
           </div>
 
           {/* Project Details Grid */}
           <div style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
-            gap: 10,
-            background: "rgba(255, 255, 255, 0.06)",
-            padding: "12px 14px",
+            gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+            gap: 12,
+            background: "#f8fafc",
+            padding: "14px 18px",
             borderRadius: "12px",
-            border: "1px solid rgba(255, 255, 255, 0.08)"
+            border: "1px solid #f1f5f9"
           }}>
             <div>
-              <div style={{ fontSize: 11, color: "#94a3b8", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.5px" }}>Project</div>
-              <div style={{ fontSize: 13.5, fontWeight: 700, color: "#f8fafc", marginTop: 2 }}>{activeChat.bookingRequest.projectTitle}</div>
+              <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.5px" }}>Project</div>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: "#0f172a", marginTop: 2 }}>{activeChat.bookingRequest.projectTitle}</div>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: "#94a3b8", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.5px" }}>Type</div>
-              <div style={{ fontSize: 13.5, fontWeight: 600, color: "#e2e8f0", marginTop: 2 }}>{activeChat.bookingRequest.projectType || "Shoot"}</div>
+              <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.5px" }}>Type</div>
+              <div style={{ fontSize: 13.5, fontWeight: 600, color: "#475569", marginTop: 2 }}>
+                <span style={{ background: "#ede9fe", color: "#6d28d9", padding: "2px 8px", borderRadius: 6, fontSize: 11.5, fontWeight: 700 }}>
+                  {activeChat.bookingRequest.projectType || "Shoot"}
+                </span>
+              </div>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: "#94a3b8", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.5px" }}>Shoot Date</div>
-              <div style={{ fontSize: 13.5, fontWeight: 700, color: "#fbbf24", marginTop: 2, display: "flex", alignItems: "center", gap: 4 }}>
-                <Calendar size={13} /> {activeChat.bookingRequest.bookingDate}
+              <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.5px" }}>Shoot Date</div>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: "#0f172a", marginTop: 2, display: "flex", alignItems: "center", gap: 5 }}>
+                <Calendar size={14} color="#db2777" /> {activeChat.bookingRequest.bookingDate}
               </div>
             </div>
             {activeChat.bookingRequest.location && (
               <div>
-                <div style={{ fontSize: 11, color: "#94a3b8", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.5px" }}>Location</div>
-                <div style={{ fontSize: 13.5, fontWeight: 600, color: "#e2e8f0", marginTop: 2, display: "flex", alignItems: "center", gap: 4 }}>
-                  <MapPin size={13} /> {activeChat.bookingRequest.location}
+                <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.5px" }}>Location</div>
+                <div style={{ fontSize: 13.5, fontWeight: 600, color: "#334155", marginTop: 2, display: "flex", alignItems: "center", gap: 5 }}>
+                  <MapPin size={14} color="#64748b" /> {activeChat.bookingRequest.location}
                 </div>
               </div>
             )}
             {activeChat.bookingRequest.offeredRate && (
               <div>
-                <div style={{ fontSize: 11, color: "#94a3b8", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.5px" }}>Offered Rate</div>
-                <div style={{ fontSize: 13.5, fontWeight: 700, color: "#34d399", marginTop: 2, display: "flex", alignItems: "center", gap: 2 }}>
-                  <IndianRupee size={13} /> {activeChat.bookingRequest.offeredRate}
+                <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.5px" }}>Offered Rate</div>
+                <div style={{ fontSize: 13.5, fontWeight: 800, color: "#059669", marginTop: 2, display: "flex", alignItems: "center", gap: 2 }}>
+                  <IndianRupee size={14} color="#059669" /> {activeChat.bookingRequest.offeredRate}
                 </div>
               </div>
             )}
@@ -310,31 +437,31 @@ export default function ChatWindow({
           {/* Director's Note / Message */}
           {activeChat.bookingRequest.message && (
             <div style={{
-              background: "rgba(255, 255, 255, 0.08)",
+              background: "#f8fafc",
               padding: "10px 14px",
               borderRadius: "8px",
               fontSize: 13,
               fontStyle: "italic",
               lineHeight: 1.5,
-              borderLeft: "3px solid #ec4899",
-              color: "#e2e8f0"
+              borderLeft: "3px solid #db2777",
+              color: "#334155"
             }}>
               &ldquo;{activeChat.bookingRequest.message}&rdquo;
             </div>
           )}
 
-          {/* Action Buttons for Pending Status */}
-          {activeChat.bookingRequest.status === "PENDING" && onRespondBookingRequest && (
+          {/* Action Buttons for Pending Status when user is recipient/talent */}
+          {activeChat.bookingRequest.status === "PENDING" && isBookingRecipient && onRespondBookingRequest && (
             <div style={{ display: "flex", gap: 12, marginTop: 4 }}>
               <button
                 type="button"
                 onClick={() => onRespondBookingRequest(activeChat.bookingRequest.id, true)}
                 style={{
                   flex: 1.2,
-                  background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+                  background: "#3f148d",
                   color: "#ffffff",
                   border: "none",
-                  padding: "11px 18px",
+                  padding: "10px 22px",
                   borderRadius: "10px",
                   fontWeight: 700,
                   fontSize: 13.5,
@@ -343,23 +470,23 @@ export default function ChatWindow({
                   alignItems: "center",
                   justifyContent: "center",
                   gap: 8,
-                  boxShadow: "0 4px 14px rgba(16, 185, 129, 0.4)",
+                  boxShadow: "0 2px 8px rgba(63, 20, 141, 0.25)",
                   transition: "all 0.2s ease"
                 }}
               >
-                <Check size={16} strokeWidth={2.5} /> Accept Shoot & Confirm Booking
+                <Check size={16} strokeWidth={2.6} /> Accept Shoot & Confirm Booking
               </button>
               <button
                 type="button"
                 onClick={() => onRespondBookingRequest(activeChat.bookingRequest.id, false)}
                 style={{
                   flex: 0.8,
-                  background: "rgba(239, 68, 68, 0.15)",
-                  color: "#fca5a5",
-                  border: "1px solid rgba(239, 68, 68, 0.4)",
-                  padding: "11px 18px",
+                  background: "#ffffff",
+                  color: "#dc2626",
+                  border: "1.5px solid #fca5a5",
+                  padding: "9px 20px",
                   borderRadius: "10px",
-                  fontWeight: 600,
+                  fontWeight: 700,
                   fontSize: 13.5,
                   cursor: "pointer",
                   display: "inline-flex",
@@ -369,10 +496,89 @@ export default function ChatWindow({
                   transition: "all 0.2s ease"
                 }}
               >
-                <X size={16} /> Decline Offer
+                <X size={15} strokeWidth={2.4} /> Decline Offer
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Collapsed strip if booking request widget was dismissed */}
+      {activeChat.bookingRequest && isBookingWidgetDismissed && (
+        <div
+          style={{
+            margin: "8px 16px",
+            padding: "8px 16px",
+            borderRadius: "12px",
+            background: "#ffffff",
+            border: "1px solid #e2e8f0",
+            boxShadow: "0 2px 6px rgba(0, 0, 0, 0.03)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            fontSize: 12.5,
+            color: "#64748b"
+          }}
+          className="animate-fadeIn"
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{
+              width: 26,
+              height: 26,
+              borderRadius: "8px",
+              background: "#fdf2f8",
+              color: "#db2777",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0
+            }}>
+              <Film size={14} color="#db2777" />
+            </div>
+            <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+              <span style={{ fontWeight: 700, color: "#0f172a" }}>
+                Shoot Booking Request #{activeChat.bookingRequest.id}
+              </span>
+              <span style={{ color: "#cbd5e1" }}>•</span>
+              <span style={{
+                color: activeChat.bookingRequest.status === "ACCEPTED" ? "#15803d" : activeChat.bookingRequest.status === "DECLINED" ? "#b91c1c" : "#92400e",
+                fontWeight: 700,
+                fontSize: 12
+              }}>
+                {activeChat.bookingRequest.status === "ACCEPTED" ? "Confirmed" : activeChat.bookingRequest.status === "DECLINED" ? "Declined" : "Pending"}
+              </span>
+              <span style={{ color: "#cbd5e1" }}>•</span>
+              <span style={{ color: "#64748b", fontSize: 12 }}>
+                {activeChat.bookingRequest.projectTitle}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsBookingWidgetDismissed(false)}
+            style={{
+              background: "#f8fafc",
+              border: "1px solid #cbd5e1",
+              borderRadius: "8px",
+              padding: "4px 12px",
+              fontSize: 12,
+              fontWeight: 700,
+              color: "#334155",
+              cursor: "pointer",
+              transition: "all 0.15s ease",
+              flexShrink: 0
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = "#f1f5f9";
+              e.currentTarget.style.color = "#0f172a";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = "#f8fafc";
+              e.currentTarget.style.color = "#334155";
+            }}
+          >
+            Show Card
+          </button>
         </div>
       )}
 
@@ -550,14 +756,18 @@ export default function ChatWindow({
             return (
               <div key={msg.id} className={`msg-bubble-row ${isMe ? "me" : "them"}`}>
                 <div className={`msg-bubble-wrap ${isMe ? "me" : "them"}`}>
-                  <div className="msg-bubble-text">{msg.text}</div>
+                  <div className="msg-bubble-text">
+                    {!isMe && msg.text === "❌ You declined this shoot offer."
+                      ? `❌ ${activeChat.name || "Talent"} declined this shoot offer.`
+                      : !isMe && msg.text?.startsWith("✅ You accepted this shoot booking offer")
+                      ? `✅ ${activeChat.name || "Talent"} accepted this shoot booking offer! The shoot date has been automatically scheduled on the calendar.`
+                      : msg.text}
+                  </div>
                   <div className="msg-bubble-meta">
                     <span className="msg-bubble-time">{msg.time}</span>
                     {isMe && (
                       <span className="msg-bubble-status">
-                        <svg className="w-3 h-3 text-pink-600 fill-current" viewBox="0 0 24 24">
-                          <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
-                        </svg>
+                        <MessageStatusTicks status={msg.deliveryStatus} />
                       </span>
                     )}
                   </div>
@@ -592,10 +802,6 @@ export default function ChatWindow({
             placeholder="Message"
             value={inputText}
             onChange={handleInputChange}
-            onBlur={() => {
-              if (typingDebounceRef.current) clearTimeout(typingDebounceRef.current);
-              if (onTyping) onTyping(false);
-            }}
             onKeyDown={handleKeyDown}
             className="msg-capsule-input"
           />

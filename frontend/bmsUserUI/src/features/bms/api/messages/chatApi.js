@@ -251,9 +251,20 @@ export async function getThreadTypingStatus(threadKey) {
   }
 }
 
+export async function markThreadAsSeen(threadKey) {
+  if (!threadKey) return { success: false };
+  try {
+    const response = await apiClient.put(`/chat/thread/${encodeURIComponent(threadKey)}/read`);
+    return response.data || { success: true };
+  } catch (err) {
+    return { success: false };
+  }
+}
+
 export const chatApi = {
   getMyConversations,
   getThreadMessages,
+  markThreadAsSeen,
   sendThreadMessage,
   uploadChatMedia,
   getChatMessages,

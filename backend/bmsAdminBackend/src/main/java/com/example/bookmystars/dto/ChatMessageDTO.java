@@ -20,5 +20,8 @@ public class ChatMessageDTO {
     private Long opportunityId;
     private String conversationKey;
     private String messageText;
+    private String deliveryStatus;
+    private LocalDateTime readAt;
+    private LocalDateTime deliveredAt;
     private LocalDateTime createdAt;
 }

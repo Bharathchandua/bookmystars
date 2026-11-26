@@ -92,25 +92,25 @@ export default function Messages() {
     // 1. Send heartbeat immediately when entering Messages
     sendHeartbeat();
 
-    // 2. Periodic heartbeat ping every 12 seconds while tab is active
+    // 2. Periodic heartbeat ping every 10 seconds while on the page
     const heartbeatInterval = setInterval(() => {
-      if (!document.hidden) {
-        sendHeartbeat();
-      }
-    }, 12000);
+      sendHeartbeat();
+    }, 10000);
 
-    // 3. Mark offline when user switches tabs or minimizes browser; restore on return
+    // 3. Keep presence active; ping immediately when returning to tab
     const handleVisibilityChange = () => {
-      if (document.hidden) {
-        sendOffline();
-      } else {
+      if (!document.hidden) {
         sendHeartbeat();
       }
     };
 
     // 4. Mark offline on window close or page refresh
     const handleBeforeUnload = () => {
-      sendOffline();
+      try {
+        navigator.sendBeacon?.('/api/chat/presence/offline');
+      } catch (e) {
+        sendOffline();
+      }
     };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -120,7 +120,6 @@ export default function Messages() {
       clearInterval(heartbeatInterval);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("beforeunload", handleBeforeUnload);
-      sendOffline();
     };
   }, []);
 
@@ -204,7 +203,7 @@ export default function Messages() {
           avatar: avatarUrl,
           lastMsg: c.lastMsg || "Conversation started",
           time: timeStr,
-          unread: c.unreadCount || 0,
+          unread: (activeChatIdRef.current && (c.id === activeChatIdRef.current || c.conversationKey === activeChatIdRef.current)) ? 0 : (c.unreadCount || 0),
           online: c.isOnline === true,
           bookingRequest: c.bookingRequest,
           accessRequest: c.accessRequest,
@@ -264,18 +263,8 @@ export default function Messages() {
       }
 
       const deduplicated = deduplicateConversations(formatted);
-      const targetUserIds = deduplicated.map(c => c.targetUserId).filter(Boolean);
-      if (targetUserIds.length > 0) {
-        try {
-          const batchOnline = await getBatchUserPresence(targetUserIds);
-          deduplicated.forEach(c => {
-            if (c.targetUserId && batchOnline[c.targetUserId] !== undefined) {
-              c.online = Boolean(batchOnline[c.targetUserId]);
-            }
-          });
-        } catch (e) {}
-      }
       setConversations(deduplicated);
+      setLoading(false);
       const initialUnread = deduplicated.reduce((sum, c) => sum + (c.unread || 0), 0);
       window.dispatchEvent(new CustomEvent("messages_unread_count", { detail: initialUnread }));
 
@@ -284,6 +273,21 @@ export default function Messages() {
         setIsMobileChatOpen(true);
       } else if (deduplicated.length > 0 && !activeChatIdRef.current) {
         setActiveChatId(deduplicated[0].id);
+      }
+
+      const targetUserIds = deduplicated.map(c => c.targetUserId).filter(Boolean);
+      if (targetUserIds.length > 0) {
+        getBatchUserPresence(targetUserIds).then((batchOnline) => {
+          if (batchOnline) {
+            setConversations((prev) =>
+              prev.map((c) =>
+                c.targetUserId && batchOnline[c.targetUserId] !== undefined
+                  ? { ...c, online: Boolean(batchOnline[c.targetUserId]) }
+                  : c
+              )
+            );
+          }
+        }).catch(() => {});
       }
     } catch (err) {
       console.error("Failed to load user conversations from DB:", err);
@@ -333,7 +337,7 @@ export default function Messages() {
           avatar: avatarUrl,
           lastMsg: c.lastMsg || "Conversation started",
           time: timeStr,
-          unread: c.unreadCount || 0,
+          unread: (activeChatIdRef.current && (c.id === activeChatIdRef.current || c.conversationKey === activeChatIdRef.current)) ? 0 : (c.unreadCount || 0),
           online: c.isOnline === true,
           bookingRequest: c.bookingRequest,
           accessRequest: c.accessRequest,
@@ -462,6 +466,9 @@ export default function Messages() {
             mediaType: m.mediaType,
             fileName: m.fileName,
             fileSize: m.fileSize,
+            deliveryStatus: m.deliveryStatus || "SENT",
+            readAt: m.readAt,
+            deliveredAt: m.deliveredAt,
             time: m.createdAt
               ? new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
               : "Just now",
@@ -470,7 +477,7 @@ export default function Messages() {
         });
 
         // Only update chatMessages state if the message list actually changed (prevents re-render cycles & scroll jumps)
-        const newSig = serverMsgs.map(m => `${m.id}-${m.createdAt}`).join("|");
+        const newSig = serverMsgs.map(m => `${m.id}-${m.deliveryStatus}-${m.createdAt}`).join("|");
         const prevSig = lastMsgSignatureRef.current[threadKey];
 
         if (prevSig !== newSig) {
@@ -571,7 +578,6 @@ export default function Messages() {
     fetchThreadMessagesRef.current?.(activeChatId);
 
     const poll = async () => {
-      if (document.hidden) return;
       if (Date.now() < pollBackoffRef.current) return;
       if (isPollingRef.current) return;
       isPollingRef.current = true;
@@ -592,7 +598,7 @@ export default function Messages() {
         const curr = activeChatRef.current;
 
         // 2. Check live presence of active conversation partner
-        const targetPresenceId = resolveTargetUserId(curr?.targetUserId);
+        const targetPresenceId = curr?.targetUserId || resolveTargetUserId(curr?.id || activeChatId);
         if (targetPresenceId) {
           try {
             const presenceRes = await getUserPresence(targetPresenceId);
@@ -1194,6 +1200,7 @@ export default function Messages() {
       fileName,
       fileSize,
       replyTo,
+      deliveryStatus: "SENT",
       time: timeString,
       read: true
     };
@@ -1348,8 +1355,7 @@ export default function Messages() {
   }, [activeChatId]);
 
   return (
-    <div className="msg-workspace-wrapper" style={{ width: "100%", height: "calc(100vh - 120px)", minHeight: "650px", position: "relative" }}>
-      <div className="msg-page" style={{ height: "100%", border: "1px solid #e2e8f0", borderRadius: "20px", overflow: "hidden" }}>
+    <div className="msg-page" style={{ height: "100%", width: "100%", border: "none", borderRadius: 0, overflow: "hidden" }}>
         {loading && conversations.length === 0 ? (
           <div style={{
             display: "flex",
@@ -1450,6 +1456,5 @@ export default function Messages() {
           </div>
         )}
       </div>
-    </div>
   );
 }

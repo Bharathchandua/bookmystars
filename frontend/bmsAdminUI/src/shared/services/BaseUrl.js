@@ -14,6 +14,8 @@ export const BACKEND_SERVER_URL =
 export const API_BASE_URL =
   typeof window !== "undefined" && localStorage.getItem("bms_api_override")
     ? `${localStorage.getItem("bms_api_override")}/api`
+    : import.meta.env.PROD
+    ? `${BACKENDS.cloud.admin}/api`
     : "/api";
 
 export default API_BASE_URL;

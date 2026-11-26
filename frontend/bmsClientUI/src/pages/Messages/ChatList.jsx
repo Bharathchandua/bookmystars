@@ -168,7 +168,13 @@ export default function ChatList({
                       typing...
                     </p>
                   ) : (
-                    <p className="msg-conv-preview">{conv.lastMsg}</p>
+                    <p className="msg-conv-preview">
+                      {conv.lastMsg && conv.lastMsg.includes("You declined this shoot offer") && (conv.role === "Talent" || (conv.bookingRequest && conv.bookingRequest.professionalName && conv.bookingRequest.professionalName !== conv.name))
+                        ? `❌ ${conv.name || "Talent"} declined this shoot offer.`
+                        : conv.lastMsg && conv.lastMsg.includes("You accepted this shoot booking offer") && (conv.role === "Talent" || (conv.bookingRequest && conv.bookingRequest.professionalName && conv.bookingRequest.professionalName !== conv.name))
+                        ? `✅ ${conv.name || "Talent"} accepted shoot offer.`
+                        : conv.lastMsg}
+                    </p>
                   )}
                   {conv.starred && (
                     <Star size={13} className="msg-star-icon filled" />

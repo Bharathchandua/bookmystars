@@ -119,7 +119,22 @@ export default function PublicCompanyShowcaseModal({
 
   const photoCount = showcaseItems.filter((i) => i.mediaType === "PHOTO").length;
   const videoCount = showcaseItems.filter((i) => i.mediaType === "VIDEO").length;
-  const activeOpps = profile?.activeOpportunities || [];
+  const activeOpps = (profile?.activeOpportunities || []).filter((opp) => {
+    if (!opp) return false;
+    const statusUpper = String(opp.status || "").toUpperCase();
+    if (statusUpper === "CLOSED" || statusUpper === "EXPIRED" || statusUpper === "DEAD") return false;
+    const dateStr = opp.applicationDeadline || opp.auditionDate || opp.shootStartDate;
+    if (!dateStr || dateStr === "Open" || dateStr === "Confirmed Dates") return true;
+    if (Array.isArray(dateStr)) {
+      const [y, m, d] = dateStr;
+      const targetDate = new Date(y, (m || 1) - 1, d || 1, 23, 59, 59, 999);
+      return isNaN(targetDate.getTime()) || targetDate.getTime() >= Date.now();
+    }
+    const targetDate = new Date(dateStr);
+    if (isNaN(targetDate.getTime())) return true;
+    targetDate.setHours(23, 59, 59, 999);
+    return targetDate.getTime() >= Date.now();
+  });
 
   return (
     <div

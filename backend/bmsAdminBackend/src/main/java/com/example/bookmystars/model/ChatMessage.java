@@ -45,6 +45,16 @@ public class ChatMessage {
     @Column(name = "message_text", columnDefinition = "TEXT", nullable = false)
     private String messageText;
 
+    @Column(name = "delivery_status", length = 20)
+    @Builder.Default
+    private String deliveryStatus = "SENT"; // "SENT", "DELIVERED", "SEEN"
+
+    @Column(name = "read_at")
+    private LocalDateTime readAt;
+
+    @Column(name = "delivered_at")
+    private LocalDateTime deliveredAt;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 }

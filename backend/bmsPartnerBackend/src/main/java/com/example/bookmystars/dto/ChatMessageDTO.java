@@ -24,5 +24,8 @@ public class ChatMessageDTO {
     private String mediaType;
     private String fileName;
     private Long fileSize;
+    private String deliveryStatus;
+    private LocalDateTime readAt;
+    private LocalDateTime deliveredAt;
     private LocalDateTime createdAt;
 }

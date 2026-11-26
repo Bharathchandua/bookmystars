@@ -154,7 +154,7 @@ public class SecurityConfig {
                 .filter(s -> !s.isEmpty())
                 .toList();
 
-        configuration.setAllowedOriginPatterns(origins.isEmpty() ? List.of("https://*.netlify.app", "http://localhost:*") : origins);
+        configuration.setAllowedOriginPatterns(origins.isEmpty() ? List.of("https://*.netlify.app", "https://*.pages.dev", "http://localhost:*") : origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH", "HEAD"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setExposedHeaders(List.of("*"));

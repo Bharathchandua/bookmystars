@@ -1,42 +1,150 @@
 /* ───────────────────────────────────────────────────────
    RESPONSIVE LAYOUT
    ─────────────────────────────────────────────────────── */
-@media (max-width: 1200px) {
+
+/* 1. Large Screen / Desktop (> 1200px) */
+@media (min-width: 1201px) {
   .msg-grid-layout {
-    grid-template-columns: 280px 1fr;
+    display: grid !important;
+    grid-template-columns: 310px 1fr 290px !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .msg-grid-layout.hide-sidebar {
+    grid-template-columns: 310px 1fr !important;
+  }
+  .msg-grid-layout.hide-chatlist {
+    grid-template-columns: 1fr 290px !important;
+  }
+  .msg-grid-layout.hide-chatlist.hide-sidebar {
+    grid-template-columns: 1fr !important;
+  }
+  .msg-chat-list-panel {
+    display: flex !important;
+    width: 310px !important;
+    min-width: 310px !important;
+    max-width: 310px !important;
+  }
+  .msg-chat-window-panel,
+  .msg-chat-window-empty {
+    display: flex !important;
+    width: 100% !important;
+    min-width: 0 !important;
   }
   .msg-chat-sidebar-panel {
-    display: none; /* Hide third column on smaller desktops/laptops */
+    display: flex !important;
+    width: 290px !important;
+    min-width: 290px !important;
+    max-width: 290px !important;
+  }
+  .msg-grid-layout.hide-chatlist .msg-chat-list-panel {
+    display: none !important;
+  }
+  .msg-grid-layout.hide-sidebar .msg-chat-sidebar-panel {
+    display: none !important;
+  }
+  .msg-back-btn {
+    display: none !important;
   }
 }
 
-@media (max-width: 768px) {
-  .msg-back-btn {
-    display: flex;
-  }
-  .msg-grid-layout {
-    grid-template-columns: 1fr;
+/* 2. Medium Screen / Tablet / 2-Column Mode (901px to 1200px) */
+@media (min-width: 901px) and (max-width: 1200px) {
+  .msg-grid-layout,
+  .msg-grid-layout.hide-sidebar {
+    display: grid !important;
+    grid-template-columns: 320px 1fr !important;
     width: 100% !important;
     max-width: 100% !important;
-    overflow-x: hidden !important;
+    height: 100% !important;
+  }
+  .msg-grid-layout.hide-chatlist {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    width: 100% !important;
   }
   .msg-chat-list-panel {
-    display: flex;
+    display: flex !important;
+    width: 320px !important;
+    min-width: 320px !important;
+    max-width: 320px !important;
+    border-right: 1px solid #e2e8f0 !important;
   }
-  .msg-chat-window-panel {
-    display: none;
+  .msg-chat-window-panel,
+  .msg-chat-window-empty {
+    display: flex !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+  }
+  .msg-grid-layout.hide-chatlist .msg-chat-list-panel {
+    display: none !important;
+  }
+  .msg-chat-sidebar-panel {
+    display: none !important;
+  }
+  .msg-back-btn {
+    display: none !important;
+  }
+}
+
+/* 3. Small Screen / Restored-Down / Minimized / Mobile (<= 900px) */
+@media (max-width: 900px) {
+  .msg-header-panel-toggle-btn {
+    display: none !important;
+  }
+  .msg-back-btn {
+    display: flex !important;
+  }
+  .msg-grid-layout,
+  .msg-grid-layout.hide-sidebar,
+  .msg-grid-layout.hide-chatlist,
+  .msg-grid-layout.mobile-chat-open,
+  .msg-grid-layout.hide-chatlist.hide-sidebar {
+    display: flex !important;
+    flex-direction: column !important;
+    grid-template-columns: 1fr !important;
     width: 100% !important;
     max-width: 100% !important;
+    height: 100% !important;
     min-width: 0 !important;
     overflow-x: hidden !important;
   }
   
-  /* Show chat conversation and hide chat list when active chat is open */
+  /* When chat is NOT open: Show Chat List at 100% full width */
+  .msg-chat-list-panel {
+    display: flex !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    flex: 1 1 100% !important;
+    border-right: none !important;
+  }
+  .msg-chat-window-panel,
+  .msg-chat-window-empty {
+    display: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    flex: 1 1 100% !important;
+  }
+  .msg-chat-sidebar-panel {
+    display: none !important;
+  }
+  
+  /* When chat IS open: Show Chat Window at 100% full width, hide Chat List */
   .msg-grid-layout.mobile-chat-open .msg-chat-list-panel {
     display: none !important;
   }
   .msg-grid-layout.mobile-chat-open .msg-chat-window-panel {
     display: flex !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    flex: 1 1 100% !important;
+  }
+  .msg-grid-layout.mobile-chat-open .msg-chat-window-empty {
+    display: none !important;
   }
 
   /* Header sizing reduction for mobile */

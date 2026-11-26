@@ -13,8 +13,8 @@ export const BACKENDS = {
   cloud: {
     client: 'https://bookmystarsproduct.cloudjiffy.net/bmsclient',
     users: 'https://bookmystarsproduct.cloudjiffy.net/bmsuser',
-    userUi: 'https://userbms.netlify.app',
-    partnerUi: 'https://partnerbms.netlify.app',
+    userUi: 'https://userbms.pages.dev',
+    partnerUi: 'https://partnerbms.pages.dev',
   },
 };
 

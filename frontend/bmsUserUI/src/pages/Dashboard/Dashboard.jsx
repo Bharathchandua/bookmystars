@@ -73,6 +73,28 @@ import {
   Trash2
 } from "lucide-react";
 
+// Helper to check if an opportunity is past its deadline or audition date
+export const isOpportunityExpired = (opp) => {
+  if (!opp) return false;
+  const statusUpper = String(opp.status || "").toUpperCase();
+  if (statusUpper === "CLOSED" || statusUpper === "EXPIRED" || statusUpper === "DEAD") {
+    return true;
+  }
+  const dateStr = opp.applicationDeadline || opp.auditionDate || opp.shootStartDate;
+  if (!dateStr || dateStr === "Open" || dateStr === "Confirmed Dates") {
+    return false;
+  }
+  if (Array.isArray(dateStr)) {
+    const [y, m, d] = dateStr;
+    const targetDate = new Date(y, (m || 1) - 1, d || 1, 23, 59, 59, 999);
+    return !isNaN(targetDate.getTime()) && targetDate.getTime() < Date.now();
+  }
+  const targetDate = new Date(dateStr);
+  if (isNaN(targetDate.getTime())) return false;
+  targetDate.setHours(23, 59, 59, 999);
+  return targetDate.getTime() < Date.now();
+};
+
 const PROFILE_TYPE_OPTIONS = [
   { label: "🎭 Actor", value: "ACTOR" },
   { label: "💃 Model", value: "MODEL" },
@@ -410,8 +432,17 @@ export default function Dashboard() {
   const [isPendingVerification, setIsPendingVerification] = useState(false);
   const [isAutoPromoted, setIsAutoPromoted] = useState(false);
   const [myCastings, setMyCastings] = useState([]);
+  const [oppFilterTab, setOppFilterTab] = useState("ALL"); // ALL | ACTIVE | EXPIRED
   const [selectedOpportunity, setSelectedOpportunity] = useState(null);
   const [recentConversations, setRecentConversations] = useState([]);
+
+  const activeOpportunitiesList = (myCastings || []).filter(c => !isOpportunityExpired(c));
+  const expiredOpportunitiesList = (myCastings || []).filter(c => isOpportunityExpired(c));
+  const displayedOpportunities = oppFilterTab === "ACTIVE"
+    ? activeOpportunitiesList
+    : oppFilterTab === "EXPIRED"
+      ? expiredOpportunitiesList
+      : (myCastings || []);
 
   // Skill Work Modal States
   const [selectedSkillForWork, setSelectedSkillForWork] = useState(null);
@@ -806,12 +837,16 @@ export default function Dashboard() {
 
     window.addEventListener("profile_photo_updated", handlePhotoUpdated);
     window.addEventListener("opportunity_created", handleOppUpdated);
+    window.addEventListener("opportunity_updated", handleOppUpdated);
+    window.addEventListener("focus", handleOppUpdated);
     window.addEventListener("profile_updated", handleProfileUpdated);
 
     return () => {
       window.removeEventListener("profile_photo_updated", handlePhotoUpdated);
       window.removeEventListener("skills_updated", handleSkillsUpdated);
       window.removeEventListener("opportunity_created", handleOppUpdated);
+      window.removeEventListener("opportunity_updated", handleOppUpdated);
+      window.removeEventListener("focus", handleOppUpdated);
       window.removeEventListener("profile_updated", handleProfileUpdated);
     };
   }, []);
@@ -2313,44 +2348,119 @@ export default function Dashboard() {
                   </div>
                   <div>
                     <h3 style={{ fontSize: "17px", fontWeight: "800", color: "#0f172a", margin: 0 }}>
-                      My Active Opportunities & Auditions
+                      My Opportunities & Auditions
                     </h3>
                     <p style={{ fontSize: "12.5px", color: "#64748b", margin: 0 }}>
-                      Castings, auditions, and crew calls created by you with live video showcases.
+                      {activeOpportunitiesList.length} Active • {expiredOpportunitiesList.length} Expired / Closed • Live showcases
                     </p>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => navigate("/opportunities")}
-                  style={{
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                  {/* Filter tabs: All, Active, Expired */}
+                  <div style={{
                     display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    background: "linear-gradient(135deg, #ee008f 0%, #7c3aed 100%)",
-                    color: "#ffffff",
-                    border: "none",
-                    padding: "8px 18px",
+                    background: "#f1f5f9",
+                    padding: "3px",
                     borderRadius: "10px",
-                    fontSize: "12.5px",
-                    fontWeight: "800",
-                    cursor: "pointer",
-                    boxShadow: "0 2px 8px rgba(238, 0, 143, 0.25)"
-                  }}
-                >
-                  <Plus size={14} />
-                  <span>+ Post Opportunity</span>
-                </button>
+                    border: "1px solid #e2e8f0"
+                  }}>
+                    <button
+                      type="button"
+                      onClick={() => setOppFilterTab("ALL")}
+                      style={{
+                        padding: "5px 12px",
+                        fontSize: "12px",
+                        fontWeight: oppFilterTab === "ALL" ? "800" : "600",
+                        color: oppFilterTab === "ALL" ? "#0f172a" : "#64748b",
+                        background: oppFilterTab === "ALL" ? "#ffffff" : "transparent",
+                        border: "none",
+                        borderRadius: "7px",
+                        boxShadow: oppFilterTab === "ALL" ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+                        cursor: "pointer",
+                        transition: "all 0.15s ease"
+                      }}
+                    >
+                      All ({myCastings.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOppFilterTab("ACTIVE")}
+                      style={{
+                        padding: "5px 12px",
+                        fontSize: "12px",
+                        fontWeight: oppFilterTab === "ACTIVE" ? "800" : "600",
+                        color: oppFilterTab === "ACTIVE" ? "#059669" : "#64748b",
+                        background: oppFilterTab === "ACTIVE" ? "#ffffff" : "transparent",
+                        border: "none",
+                        borderRadius: "7px",
+                        boxShadow: oppFilterTab === "ACTIVE" ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+                        cursor: "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "5px",
+                        transition: "all 0.15s ease"
+                      }}
+                    >
+                      <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#10b981" }} />
+                      Active ({activeOpportunitiesList.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOppFilterTab("EXPIRED")}
+                      style={{
+                        padding: "5px 12px",
+                        fontSize: "12px",
+                        fontWeight: oppFilterTab === "EXPIRED" ? "800" : "600",
+                        color: oppFilterTab === "EXPIRED" ? "#dc2626" : "#64748b",
+                        background: oppFilterTab === "EXPIRED" ? "#ffffff" : "transparent",
+                        border: "none",
+                        borderRadius: "7px",
+                        boxShadow: oppFilterTab === "EXPIRED" ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+                        cursor: "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "5px",
+                        transition: "all 0.15s ease"
+                      }}
+                    >
+                      <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#ef4444" }} />
+                      Expired ({expiredOpportunitiesList.length})
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => navigate("/opportunities")}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      background: "linear-gradient(135deg, #ee008f 0%, #7c3aed 100%)",
+                      color: "#ffffff",
+                      border: "none",
+                      padding: "8px 18px",
+                      borderRadius: "10px",
+                      fontSize: "12.5px",
+                      fontWeight: "800",
+                      cursor: "pointer",
+                      boxShadow: "0 2px 8px rgba(238, 0, 143, 0.25)"
+                    }}
+                  >
+                    <Plus size={14} />
+                    <span>+ Post Opportunity</span>
+                  </button>
+                </div>
               </div>
 
-              {myCastings.length > 0 ? (
+              {displayedOpportunities.length > 0 ? (
                 <div style={{
                   display: "grid",
                   gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))",
                   gap: "22px"
                 }}>
-                  {myCastings.map((c) => {
+                  {displayedOpportunities.map((c) => {
+                    const isExpired = isOpportunityExpired(c);
                     const rawPoster = c.posterUrl || c.poster || c.coverUrl || c.banner || c.image;
                     const isDeadBlob = typeof rawPoster === "string" && rawPoster.startsWith("blob:");
                     const poster = (rawPoster && !isDeadBlob)
@@ -2427,19 +2537,36 @@ export default function Dashboard() {
                                 }}>
                                   {c.projectType || "Feature Film"}
                                 </span>
-                                <span style={{
-                                  fontSize: "10.5px",
-                                  fontWeight: "700",
-                                  background: "rgba(16, 185, 129, 0.92)",
-                                  color: "#ffffff",
-                                  padding: "3px 8px",
-                                  borderRadius: "6px",
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "4px"
-                                }}>
-                                  <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#ffffff" }} /> Active
-                                </span>
+                                {isExpired ? (
+                                  <span style={{
+                                    fontSize: "10.5px",
+                                    fontWeight: "800",
+                                    background: "rgba(239, 68, 68, 0.95)",
+                                    color: "#ffffff",
+                                    padding: "3px 8px",
+                                    borderRadius: "6px",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "4px",
+                                    boxShadow: "0 2px 6px rgba(239,68,68,0.35)"
+                                  }}>
+                                    <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#ffffff" }} /> Expired
+                                  </span>
+                                ) : (
+                                  <span style={{
+                                    fontSize: "10.5px",
+                                    fontWeight: "700",
+                                    background: "rgba(16, 185, 129, 0.92)",
+                                    color: "#ffffff",
+                                    padding: "3px 8px",
+                                    borderRadius: "6px",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "4px"
+                                  }}>
+                                    <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#ffffff" }} /> Active
+                                  </span>
+                                )}
                               </div>
 
                               {videoSrc ? (
@@ -2554,12 +2681,27 @@ export default function Dashboard() {
                                 </div>
                               </div>
 
-                              <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "8px 10px", display: "flex", alignItems: "center", gap: "8px" }}>
+                              <div style={{
+                                background: isExpired ? "#fef2f2" : "#f8fafc",
+                                border: `1px solid ${isExpired ? "#fecaca" : "#e2e8f0"}`,
+                                borderRadius: "10px",
+                                padding: "8px 10px",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "8px"
+                              }}>
                                 <span style={{ fontSize: "16px" }}>📅</span>
                                 <div style={{ overflow: "hidden" }}>
-                                  <div style={{ fontSize: "9.5px", fontWeight: "700", color: "#94a3b8", textTransform: "uppercase" }}>Deadline</div>
-                                  <div style={{ fontSize: "12px", fontWeight: "800", color: "#1e293b", whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>
-                                    {c.applicationDeadline || c.shootStartDate || "Open"}
+                                  <div style={{ fontSize: "9.5px", fontWeight: "700", color: isExpired ? "#ef4444" : "#94a3b8", textTransform: "uppercase" }}>Deadline</div>
+                                  <div style={{
+                                    fontSize: "12px",
+                                    fontWeight: "800",
+                                    color: isExpired ? "#dc2626" : "#1e293b",
+                                    whiteSpace: "nowrap",
+                                    textOverflow: "ellipsis",
+                                    overflow: "hidden"
+                                  }}>
+                                    {c.applicationDeadline || c.shootStartDate || "Open"}{isExpired ? " (Expired)" : ""}
                                   </div>
                                 </div>
                               </div>
@@ -2644,9 +2786,9 @@ export default function Dashboard() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => navigate("/opportunities")}
+                              onClick={() => setSelectedOpportunity(c)}
                               style={{
-                                background: "#4f46e5",
+                                background: isExpired ? "#475569" : "#4f46e5",
                                 border: "none",
                                 borderRadius: "8px",
                                 padding: "7px 14px",
@@ -2654,16 +2796,53 @@ export default function Dashboard() {
                                 fontWeight: "700",
                                 color: "#ffffff",
                                 cursor: "pointer",
-                                boxShadow: "0 2px 6px rgba(79, 70, 229, 0.25)"
+                                boxShadow: isExpired ? "none" : "0 2px 6px rgba(79, 70, 229, 0.25)"
                               }}
                             >
-                              Review Applicants &rarr;
+                              {isExpired ? "Review Submissions (Closed)" : "Review Applicants"} &rarr;
                             </button>
                           </div>
                         </div>
                       </div>
                     );
                   })}
+                </div>
+              ) : myCastings.length > 0 ? (
+                <div style={{
+                  background: "#f8fafc",
+                  border: "1.5px dashed #cbd5e1",
+                  borderRadius: "14px",
+                  padding: "32px 24px",
+                  textAlign: "center"
+                }}>
+                  <div style={{ fontSize: "28px", marginBottom: "8px" }}>
+                    {oppFilterTab === "ACTIVE" ? "📁" : "📋"}
+                  </div>
+                  <div style={{ fontSize: "14px", fontWeight: "800", color: "#334155" }}>
+                    No {oppFilterTab === "ACTIVE" ? "Active" : "Expired"} Opportunities
+                  </div>
+                  <div style={{ fontSize: "12.5px", color: "#64748b", marginTop: "4px" }}>
+                    {oppFilterTab === "ACTIVE" 
+                      ? "All your posted opportunities have passed their application deadline." 
+                      : "None of your posted opportunities have expired yet."}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOppFilterTab("ALL")}
+                    style={{
+                      marginTop: "12px",
+                      background: "#ffffff",
+                      border: "1.5px solid #cbd5e1",
+                      borderRadius: "8px",
+                      padding: "6px 14px",
+                      fontSize: "12px",
+                      fontWeight: "700",
+                      color: "#475569",
+                      cursor: "pointer"
+                    }}
+                  >
+                    View All ({myCastings.length})
+                  </button>
                 </div>
               ) : (
                 <div style={{

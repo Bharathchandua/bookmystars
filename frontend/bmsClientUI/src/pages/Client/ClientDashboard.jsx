@@ -34,6 +34,7 @@ import {
   Video,
   Pencil,
   Trash2,
+  XCircle,
   MessageSquare
 } from "lucide-react";
 import { getStoredUser, logoutUser } from "../../features/bms/api/auth/authApi";
@@ -41,6 +42,7 @@ import { opportunitiesApi } from "../../features/bms/api/opportunities/opportuni
 import { shortlistApi } from "../../features/bms/api/shortlist/shortlistApi";
 import { applicationsApi } from "../../features/bms/api/applications/applicationsApi";
 import { bookingsApi } from "../../features/bms/api/bookings/bookingsApi";
+import { getMyConversations } from "../../features/bms/api/messages/chatApi";
 import { showSuccess, showError, confirmDelete } from "../../shared/utils/alert";
 import ClientProfile from "./ClientProfile";
 import ClientTalentSearch from "./ClientTalentSearch";
@@ -101,6 +103,11 @@ export default function ClientDashboard() {
   const [isSidebarPinned, setIsSidebarPinned] = useState(() => {
     return localStorage.getItem("bms_client_sidebar_pinned") === "true";
   });
+  const isSidebarPinnedRef = useRef(isSidebarPinned);
+  useEffect(() => {
+    isSidebarPinnedRef.current = isSidebarPinned;
+  }, [isSidebarPinned]);
+
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
     const pinned = localStorage.getItem("bms_client_sidebar_pinned") === "true";
     return !pinned;
@@ -111,6 +118,29 @@ export default function ClientDashboard() {
   // Profile Dropdown state & ref
   const profileDropdownRef = useRef(null);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
+
+  // Notifications Dropdown state & ref
+  const notifDropdownRef = useRef(null);
+  const [isNotifDropdownOpen, setIsNotifDropdownOpen] = useState(false);
+  const [readNotifIds, setReadNotifIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem("bms_client_read_notifs");
+      return saved ? new Set(JSON.parse(saved)) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+
+  // Track tabs the user has visited in this session to clear notification badges
+  const [seenTabs, setSeenTabs] = useState(() => new Set([activeNav]));
+  const [unreadMessageCount, setUnreadMessageCount] = useState(0);
+
+  useEffect(() => {
+    setSeenTabs(prev => new Set([...prev, activeNav]));
+    if (activeNav === "MESSAGES") {
+      setUnreadMessageCount(0);
+    }
+  }, [activeNav]);
 
   // Modals state
   const [showPostReqModal, setShowPostReqModal] = useState(false);
@@ -137,7 +167,7 @@ export default function ClientDashboard() {
   const handleSidebarMouseLeave = () => {
     if (sidebarTimeoutRef.current) clearTimeout(sidebarTimeoutRef.current);
     sidebarTimeoutRef.current = setTimeout(() => {
-      if (!isSidebarPinned) {
+      if (!isSidebarPinnedRef.current) {
         setIsSidebarCollapsed(true);
       }
     }, 150);
@@ -146,21 +176,128 @@ export default function ClientDashboard() {
   // Toggle pin state
   const toggleSidebarPin = () => {
     const nextPin = !isSidebarPinned;
+    isSidebarPinnedRef.current = nextPin;
     setIsSidebarPinned(nextPin);
     setIsSidebarCollapsed(!nextPin);
     localStorage.setItem("bms_client_sidebar_pinned", String(nextPin));
   };
 
-  // Close profile dropdown when clicking outside
+  // Close profile and notification dropdowns when clicking outside
   useEffect(() => {
     function handleClickOutside(event) {
       if (profileDropdownRef.current && !profileDropdownRef.current.contains(event.target)) {
         setIsProfileDropdownOpen(false);
       }
+      if (notifDropdownRef.current && !notifDropdownRef.current.contains(event.target)) {
+        setIsNotifDropdownOpen(false);
+      }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  // Fetch unread messages count
+  useEffect(() => {
+    async function loadUnread() {
+      try {
+        const convs = await getMyConversations();
+        if (Array.isArray(convs)) {
+          const total = convs.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
+          setUnreadMessageCount(total);
+        }
+      } catch (e) {}
+    }
+    loadUnread();
+
+    const handleUnreadUpdate = (e) => {
+      if (typeof e?.detail === "number") {
+        setUnreadMessageCount(e.detail);
+      } else {
+        loadUnread();
+      }
+    };
+    window.addEventListener("messages_unread_count", handleUnreadUpdate);
+    window.addEventListener("messages_updated", handleUnreadUpdate);
+    return () => {
+      window.removeEventListener("messages_unread_count", handleUnreadUpdate);
+      window.removeEventListener("messages_updated", handleUnreadUpdate);
+    };
+  }, []);
+
+  // Unified notifications for client portal
+  const clientNotifications = React.useMemo(() => {
+    const list = [];
+
+    // 1. Sent Booking Requests (Audition Calls)
+    (sentRequestsList || []).forEach((req) => {
+      const isDeclined = req.status === "DECLINED";
+      const isAccepted = req.status === "ACCEPTED";
+      const isPending = req.status === "PENDING";
+
+      list.push({
+        id: `booking-${req.id}-${req.status}`,
+        title: isDeclined
+          ? `${req.talentName || "Talent"} declined shoot offer`
+          : isAccepted
+          ? `Shoot offer accepted by ${req.talentName || "Talent"}! 🎉`
+          : `Shoot offer sent to ${req.talentName || "Talent"}`,
+        message: `Project: "${req.projectTitle || "Shoot"}" • Offered: ₹${Number(req.budget || 0).toLocaleString("en-IN")}`,
+        time: req.updatedAt || req.createdAt || req.shootDate || "Recent",
+        targetNav: "REQUESTS",
+        isDeclined,
+        isAccepted,
+        isPending
+      });
+    });
+
+    // 2. Candidate Applications
+    (recentApplications || []).forEach((app) => {
+      list.push({
+        id: `app-${app.id}`,
+        title: `New application: ${app.applicantName || "Candidate"}`,
+        message: `Applied for "${app.castingCallTitle || "your shoot brief"}"`,
+        time: app.appliedAt || app.createdAt || "Recent",
+        targetNav: "BRIEFS",
+        isApplication: true
+      });
+    });
+
+    // 3. Unread Messages
+    if (unreadMessageCount > 0) {
+      list.push({
+        id: "unread-messages",
+        title: `${unreadMessageCount} Unread Message${unreadMessageCount > 1 ? "s" : ""}`,
+        message: "You have direct inquiries from talent waiting in Messages.",
+        time: "Just now",
+        targetNav: "MESSAGES",
+        isMessage: true
+      });
+    }
+
+    return list;
+  }, [sentRequestsList, recentApplications, unreadMessageCount]);
+
+  const unreadNotifCount = clientNotifications.filter(n => !readNotifIds.has(n.id)).length;
+
+  const handleMarkAllNotifsRead = () => {
+    const allIds = new Set([...readNotifIds, ...clientNotifications.map(n => n.id)]);
+    setReadNotifIds(allIds);
+    try {
+      localStorage.setItem("bms_client_read_notifs", JSON.stringify(Array.from(allIds)));
+    } catch {}
+  };
+
+  const handleNotifClick = (notif) => {
+    const updated = new Set([...readNotifIds, notif.id]);
+    setReadNotifIds(updated);
+    try {
+      localStorage.setItem("bms_client_read_notifs", JSON.stringify(Array.from(updated)));
+    } catch {}
+    setIsNotifDropdownOpen(false);
+    if (notif.targetNav) {
+      setActiveNav(notif.targetNav);
+    }
+  };
 
   // Fetch casting calls posted specifically by THIS authenticated client account
   useEffect(() => {
@@ -457,10 +594,30 @@ export default function ClientDashboard() {
               { id: "PROFILE", label: "Brand Profile", icon: Building2, count: null },
               { id: "SHOWCASE", label: "Showcase Works", icon: Sparkles, count: null },
               { id: "SEARCH_TALENT", label: "Scout Models & Faces", icon: Search, count: null },
-              { id: "MESSAGES", label: "Messages & Inquiries", icon: MessageSquare, count: null },
-              { id: "BRIEFS", label: "Shoot Briefs & Ad Posts", icon: Megaphone, count: briefsList.length },
-              { id: "REQUESTS", label: "Audition Calls & Bookings", icon: Calendar, count: sentRequestsList.length },
-              { id: "SHORTLISTED", label: "Shortlisted Talent", icon: Bookmark, count: shortlistedIds.length }
+              {
+                id: "MESSAGES",
+                label: "Messages & Inquiries",
+                icon: MessageSquare,
+                count: activeNav === "MESSAGES" ? null : (unreadMessageCount > 0 ? unreadMessageCount : null)
+              },
+              {
+                id: "BRIEFS",
+                label: "Shoot Briefs & Ad Posts",
+                icon: Megaphone,
+                count: (seenTabs.has("BRIEFS") || activeNav === "BRIEFS") ? null : (recentApplications.length > 0 ? recentApplications.length : null)
+              },
+              {
+                id: "REQUESTS",
+                label: "Audition Calls & Bookings",
+                icon: Calendar,
+                count: (seenTabs.has("REQUESTS") || activeNav === "REQUESTS") ? null : (sentRequestsList.filter(r => r.status === "PENDING" || !readNotifIds.has(`booking-${r.id}-${r.status}`)).length > 0 ? sentRequestsList.filter(r => r.status === "PENDING" || !readNotifIds.has(`booking-${r.id}-${r.status}`)).length : null)
+              },
+              {
+                id: "SHORTLISTED",
+                label: "Shortlisted Talent",
+                icon: Bookmark,
+                count: null
+              }
             ].map((item) => {
               const Icon = item.icon;
               const isActive = activeNav === item.id;
@@ -471,6 +628,7 @@ export default function ClientDashboard() {
                   type="button"
                   onClick={() => {
                     setActiveNav(item.id);
+                    setSeenTabs(prev => new Set([...prev, item.id]));
                     setIsMobileSidebarOpen(false);
                   }}
                   title={isSidebarCollapsed ? item.label : undefined}
@@ -487,15 +645,13 @@ export default function ClientDashboard() {
                     {!isSidebarCollapsed && <span className="truncate">{item.label}</span>}
                   </div>
 
-                  {!isSidebarCollapsed && item.count !== null && (
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                      isActive ? "bg-white/20 text-white" : "bg-pink-100 text-pink-700"
-                    }`}>
+                  {!isSidebarCollapsed && item.count !== null && item.count > 0 && !isActive && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-pink-100 text-pink-700 animate-in fade-in duration-200">
                       {item.count}
                     </span>
                   )}
-                  {isSidebarCollapsed && item.count !== null && (
-                    <span className="w-2 h-2 rounded-full bg-pink-500 absolute top-2 right-2" />
+                  {isSidebarCollapsed && item.count !== null && item.count > 0 && !isActive && (
+                    <span className="w-2 h-2 rounded-full bg-pink-500 absolute top-2 right-2 ring-2 ring-white" />
                   )}
                 </button>
               );
@@ -522,7 +678,7 @@ export default function ClientDashboard() {
       {/* ─────────────────────────────────────────────────────────── */}
       {/* 2. MAIN CONTENT AREA (Dynamically padded for collapsed/open) */}
       {/* ─────────────────────────────────────────────────────────── */}
-      <div className={`flex-1 min-w-0 transition-all duration-300 ${isSidebarCollapsed ? "lg:pl-20" : "lg:pl-64"}`}>
+      <div className={`flex-1 min-w-0 transition-all duration-300 ${isSidebarCollapsed ? "lg:pl-20" : "lg:pl-64"} ${activeNav === "MESSAGES" ? "flex flex-col h-screen overflow-hidden" : ""}`}>
         
         {/* Top Header Bar */}
         <header className="sticky top-0 z-30 h-20 bg-white/90 backdrop-blur-md border-b border-slate-200/70 px-4 sm:px-6 md:px-8 flex items-center justify-between gap-4">
@@ -564,7 +720,7 @@ export default function ClientDashboard() {
                 type="text"
                 value={headerSearch}
                 onChange={(e) => setHeaderSearch(e.target.value)}
-                placeholder="Search models, jewelry shoots, casting briefs... (Ctrl + K)"
+                placeholder="Search models, jewelry shoots, casting briefs..."
                 className="w-full pl-9 pr-14 py-2 rounded-full bg-slate-100/80 hover:bg-slate-100 border-none text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-pink-500/20 focus:outline-none transition shadow-2xs"
               />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 bg-white px-1.5 py-0.5 rounded-md border border-slate-200">
@@ -575,15 +731,124 @@ export default function ClientDashboard() {
 
           {/* Right: Notifications & USER PROFILE DROPDOWN MENU */}
           <div className="flex items-center gap-3">
-            {/* Notification Bell */}
-            <button
-              type="button"
-              className="relative p-2.5 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer"
-              title="Notifications"
-            >
-              <Bell size={18} />
-              <span className="w-2 h-2 rounded-full bg-pink-600 absolute top-2 right-2 ring-2 ring-white" />
-            </button>
+            {/* Notification Bell Dropdown */}
+            <div className="relative" ref={notifDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setIsNotifDropdownOpen((prev) => !prev)}
+                className="relative p-2.5 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer"
+                title="Notifications"
+                aria-label="Notifications"
+                aria-expanded={isNotifDropdownOpen}
+              >
+                <Bell size={18} />
+                {unreadNotifCount > 0 && (
+                  <span className="w-2.5 h-2.5 rounded-full bg-pink-600 absolute top-2 right-2 ring-2 ring-white animate-pulse" />
+                )}
+              </button>
+
+              {/* Notification Dropdown Panel */}
+              {isNotifDropdownOpen && (
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-3xl shadow-2xl border border-slate-100 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
+                  {/* Panel Header */}
+                  <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-slate-50 to-pink-50/30">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-black text-slate-900">Notifications</span>
+                      {unreadNotifCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-pink-100 text-pink-700">
+                          {unreadNotifCount} new
+                        </span>
+                      )}
+                    </div>
+                    {unreadNotifCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkAllNotifsRead}
+                        className="text-xs font-bold text-pink-600 hover:text-pink-700 hover:underline cursor-pointer transition"
+                      >
+                        Mark all as read
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Panel Body */}
+                  <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-50">
+                    {clientNotifications.length === 0 ? (
+                      <div className="p-8 text-center space-y-2">
+                        <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-50 flex items-center justify-center text-slate-400">
+                          <Bell size={22} />
+                        </div>
+                        <p className="text-xs font-bold text-slate-700">No notifications yet</p>
+                        <p className="text-[11px] text-slate-400">Updates regarding your audition calls, shoot briefs, and messages will appear here.</p>
+                      </div>
+                    ) : (
+                      clientNotifications.map((notif) => {
+                        const isRead = readNotifIds.has(notif.id);
+                        return (
+                          <div
+                            key={notif.id}
+                            onClick={() => handleNotifClick(notif)}
+                            className={`p-3.5 flex items-start gap-3 transition cursor-pointer hover:bg-slate-50/80 ${
+                              isRead ? "bg-white" : "bg-pink-50/20"
+                            }`}
+                          >
+                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                              notif.isDeclined
+                                ? "bg-red-50 text-red-600"
+                                : notif.isAccepted
+                                ? "bg-emerald-50 text-emerald-600"
+                                : notif.isMessage
+                                ? "bg-blue-50 text-blue-600"
+                                : "bg-pink-50 text-pink-600"
+                            }`}>
+                              {notif.isDeclined ? (
+                                <XCircle size={16} />
+                              ) : notif.isAccepted ? (
+                                <CheckCircle2 size={16} />
+                              ) : notif.isMessage ? (
+                                <MessageSquare size={16} />
+                              ) : (
+                                <Calendar size={16} />
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-1">
+                                <p className={`text-xs truncate ${isRead ? "font-semibold text-slate-700" : "font-black text-slate-900"}`}>
+                                  {notif.title}
+                                </p>
+                                {!isRead && (
+                                  <span className="w-1.5 h-1.5 rounded-full bg-pink-600 shrink-0" />
+                                )}
+                              </div>
+                              <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
+                                {notif.message}
+                              </p>
+                              <span className="text-[10px] text-slate-400 block mt-1">
+                                {String(notif.time)}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {/* Panel Footer */}
+                  <div className="p-2.5 bg-slate-50 border-t border-slate-100 text-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsNotifDropdownOpen(false);
+                        setActiveNav("REQUESTS");
+                      }}
+                      className="text-xs font-bold text-slate-600 hover:text-pink-600 transition cursor-pointer"
+                    >
+                      View All Audition Calls & Bookings →
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
 
             {/* USER PROFILE DROPDOWN MENU */}
             <div className="relative" ref={profileDropdownRef}>
@@ -698,7 +963,7 @@ export default function ClientDashboard() {
         </header>
 
         {/* Workspace Body Content */}
-        <main className="p-4 sm:p-6 md:p-8 space-y-8 max-w-7xl mx-auto">
+        <main className={activeNav === "MESSAGES" ? "p-0 m-0 w-full flex-1 flex flex-col overflow-hidden max-w-none" : "p-4 sm:p-6 md:p-8 space-y-8 max-w-7xl mx-auto"}>
           
           {/* ─────────────────────────────────────────────────────────── */}
           {/* TAB 1: DASHBOARD OVERVIEW                                  */}
@@ -1369,7 +1634,7 @@ export default function ClientDashboard() {
           {/* TAB 3.5: MESSAGES & DIRECT INQUIRIES                        */}
           {/* ─────────────────────────────────────────────────────────── */}
           {activeNav === "MESSAGES" && (
-            <div className="space-y-4">
+            <div className="w-full h-full flex-1 flex flex-col overflow-hidden">
               <Messages />
             </div>
           )}

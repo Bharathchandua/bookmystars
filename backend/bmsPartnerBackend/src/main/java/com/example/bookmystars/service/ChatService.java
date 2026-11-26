@@ -900,11 +900,18 @@ public class ChatService {
 
             String canonicalKey = "user-" + Math.min(currentUser.getId(), otherUserId) + "-" + Math.max(currentUser.getId(), otherUserId);
 
+            boolean isUnreadForMe = m.getRecipientId() != null
+                    && m.getRecipientId().equals(currentUser.getId())
+                    && !"SEEN".equalsIgnoreCase(m.getDeliveryStatus());
+
             ConversationSummaryDTO existing = convMap.get(canonicalKey);
             if (existing != null) {
                 if (m.getCreatedAt() != null && (existing.getLastMsgTime() == null || m.getCreatedAt().isAfter(existing.getLastMsgTime()))) {
                     existing.setLastMsg(m.getMessageText());
                     existing.setLastMsgTime(m.getCreatedAt());
+                }
+                if (isUnreadForMe) {
+                    existing.setUnreadCount(existing.getUnreadCount() + 1);
                 }
             } else {
                 User otherUser = userRepository.findById(otherUserId).orElse(null);
@@ -924,6 +931,7 @@ public class ChatService {
                         .phone(otherUser != null ? otherUser.getMobileNumber() : "")
                         .lastMsg(m.getMessageText())
                         .lastMsgTime(m.getCreatedAt())
+                        .unreadCount(isUnreadForMe ? 1 : 0)
                         .build());
             }
         }
@@ -1042,6 +1050,9 @@ public class ChatService {
                 .mediaType(m.getMediaType())
                 .fileName(m.getFileName())
                 .fileSize(m.getFileSize())
+                .deliveryStatus(m.getDeliveryStatus() != null ? m.getDeliveryStatus() : "SENT")
+                .readAt(m.getReadAt())
+                .deliveredAt(m.getDeliveredAt())
                 .createdAt(m.getCreatedAt())
                 .build();
     }
@@ -1089,8 +1100,24 @@ public class ChatService {
     private static final Map<Long, Long> onlineHeartbeats = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Map<String, Map<Long, Long>> threadTypingStatus = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private static final long ONLINE_TIMEOUT_MS = 25_000L;
-    private static final long TYPING_TIMEOUT_MS = 4_500L;
+    private static final long ONLINE_TIMEOUT_MS = 30_000L;
+    private static final long TYPING_TIMEOUT_MS = 6_000L;
+
+    public String canonicalizeThreadKey(String threadKey) {
+        if (threadKey == null) return null;
+        String trimmed = threadKey.trim();
+        if (trimmed.startsWith("user-")) {
+            String[] parts = trimmed.split("-");
+            if (parts.length == 3) {
+                try {
+                    long id1 = Long.parseLong(parts[1]);
+                    long id2 = Long.parseLong(parts[2]);
+                    return "user-" + Math.min(id1, id2) + "-" + Math.max(id1, id2);
+                } catch (NumberFormatException ignored) {}
+            }
+        }
+        return trimmed;
+    }
 
     public void recordHeartbeat(String userEmail) {
         User user = userRepository.findByEmail(userEmail).orElse(null);
@@ -1117,7 +1144,7 @@ public class ChatService {
             onlineHeartbeats.remove(user.getId());
             if (jdbcTemplate != null) {
                 try {
-                    jdbcTemplate.update("UPDATE user_presence SET last_heartbeat = 0 WHERE user_id = ?", user.getId());
+                    jdbcTemplate.update("UPDATE user_presence SET last_heartbeat = 0, active_thread = NULL, last_typing = 0 WHERE user_id = ?", user.getId());
                 } catch (Exception e) {
                     log.warn("Failed to update offline in user_presence: {}", e.getMessage());
                 }
@@ -1192,7 +1219,8 @@ public class ChatService {
         User user = userRepository.findByEmail(userEmail).orElse(null);
         if (user == null) return;
 
-        Map<Long, Long> userTypingMap = threadTypingStatus.computeIfAbsent(threadKey, k -> new java.util.concurrent.ConcurrentHashMap<>());
+        String canonicalKey = canonicalizeThreadKey(threadKey);
+        Map<Long, Long> userTypingMap = threadTypingStatus.computeIfAbsent(canonicalKey, k -> new java.util.concurrent.ConcurrentHashMap<>());
         long now = System.currentTimeMillis();
         if (isTyping) {
             userTypingMap.put(user.getId(), now);
@@ -1206,7 +1234,7 @@ public class ChatService {
                     jdbcTemplate.update(
                         "INSERT INTO user_presence (user_id, last_heartbeat, active_thread, last_typing) " +
                         "VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET active_thread = EXCLUDED.active_thread, last_typing = EXCLUDED.last_typing",
-                        user.getId(), now, threadKey, now
+                        user.getId(), now, canonicalKey, now
                     );
                 } else {
                     jdbcTemplate.update(
@@ -1229,10 +1257,11 @@ public class ChatService {
         User currentUser = userRepository.findByEmail(userEmail).orElse(null);
         Long myId = currentUser != null ? currentUser.getId() : null;
 
+        String canonicalKey = canonicalizeThreadKey(threadKey);
         long now = System.currentTimeMillis();
 
         // 1. Check local in-memory first
-        Map<Long, Long> userTypingMap = threadTypingStatus.get(threadKey);
+        Map<Long, Long> userTypingMap = threadTypingStatus.get(canonicalKey);
         if (userTypingMap != null && !userTypingMap.isEmpty()) {
             for (Map.Entry<Long, Long> entry : userTypingMap.entrySet()) {
                 Long typistId = entry.getKey();
@@ -1256,7 +1285,7 @@ public class ChatService {
                 List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                     "SELECT u.id, u.full_name FROM user_presence up JOIN users u ON up.user_id = u.id " +
                     "WHERE up.active_thread = ? AND up.user_id != ? AND up.last_typing > ? LIMIT 1",
-                    threadKey, (myId != null ? myId : -1L), threshold
+                    canonicalKey, (myId != null ? myId : -1L), threshold
                 );
                 if (!rows.isEmpty()) {
                     Map<String, Object> row = rows.get(0);

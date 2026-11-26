@@ -20,25 +20,51 @@ html:has(.msg-page) {
   height: 100vh !important;
   max-height: 100vh !important;
   overflow: hidden !important;
+  padding-top: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+@media (max-width: 1024px) {
+  .db-main-content:has(.msg-page) {
+    padding-top: 0 !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .db-main-content:has(.msg-page) {
+    padding-top: 0 !important;
+  }
 }
 
 /* Ensure the app header stays sticky at top: 0 and NEVER scrolls off-screen */
 .db-main-content:has(.msg-page) .db-header {
-  position: sticky !important;
+  position: relative !important;
   top: 0 !important;
   z-index: 100 !important;
   flex-shrink: 0 !important;
+  height: 80px !important;
+}
+
+@media (max-width: 480px) {
+  .db-main-content:has(.msg-page) .db-header {
+    height: 50px !important;
+  }
 }
 
 /* Override workspace container padding only when Messages page is active */
-.db-workspace:has(.msg-page) {
+.db-workspace:has(.msg-page),
+main:has(.msg-page) {
   padding: 0 !important;
+  margin: 0 !important;
+  max-width: 100% !important;
   overflow: hidden !important;
   height: calc(100vh - 80px) !important;
   max-height: calc(100vh - 80px) !important;
   display: flex !important;
   flex-direction: column !important;
   flex: 1 1 auto !important;
+  width: 100% !important;
 }
 
 @media (max-width: 480px) {
@@ -51,35 +77,13 @@ html:has(.msg-page) {
 .msg-page {
   padding: 0 !important;
   height: 100% !important;
+  width: 100% !important;
   min-height: unset !important;
-}
-
-@media (max-width: 1024px) {
-  .msg-page {
-    position: fixed !important;
-    top: 80px !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    height: calc(100vh - 80px) !important;
-    width: 100% !important;
-    overflow: hidden !important;
-    z-index: 10 !important;
-  }
-}
-
-@media (max-width: 480px) {
-  .msg-page {
-    position: fixed !important;
-    top: 50px !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    height: calc(100vh - 50px) !important;
-    width: 100% !important;
-    overflow: hidden !important;
-    z-index: 10 !important;
-  }
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  position: relative !important;
+  overflow: hidden !important;
 }
 
 .msg-grid-layout {
@@ -1293,23 +1297,7 @@ html:has(.msg-page) {
   color: #1e293b;
 }
 
-/* ───────────────────────────────────────────────────────
-   RESPONSIVE LAYOUT
-   ─────────────────────────────────────────────────────── */
-@media (max-width: 1200px) {
-  .msg-grid-layout {
-    grid-template-columns: 280px 1fr 280px;
-  }
-  .msg-grid-layout.hide-sidebar {
-    grid-template-columns: 280px 1fr;
-  }
-  .msg-grid-layout.hide-chatlist {
-    grid-template-columns: 1fr 280px;
-  }
-  .msg-grid-layout.hide-chatlist.hide-sidebar {
-    grid-template-columns: 1fr;
-  }
-}
+/* Responsive layout rules are cleanly managed in messages-mobile.css */
 
 
 /* ═══════════════════════════════════════════════════════════════════════════

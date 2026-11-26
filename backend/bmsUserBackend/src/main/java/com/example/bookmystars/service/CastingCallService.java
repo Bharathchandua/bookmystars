@@ -17,6 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -80,23 +81,34 @@ public class CastingCallService {
         return mapToResponse(saved);
     }
 
+    @Transactional
     public List<CastingCallResponse> getMyCastingCalls(Authentication authentication) {
         User user = getAuthenticatedUser(authentication);
-        return castingCallRepository.findByPostedByIdOrderByCreatedAtDesc(user.getId())
-                .stream()
+        List<CastingCall> calls = castingCallRepository.findByPostedByIdOrderByCreatedAtDesc(user.getId());
+        LocalDate today = LocalDate.now();
+        boolean anyUpdated = false;
+        for (CastingCall call : calls) {
+            if (call.getStatus() == CastingStatus.OPEN && call.getApplicationDeadline() != null && call.getApplicationDeadline().isBefore(today)) {
+                call.setStatus(CastingStatus.CLOSED);
+                anyUpdated = true;
+            }
+        }
+        if (anyUpdated) {
+            castingCallRepository.saveAll(calls);
+        }
+        return calls.stream()
                 .map(this::mapToResponse)
                 .toList();
     }
 
     public List<CastingCallResponse> getPublicCastingCalls(ProfileType roleType) {
-        if (roleType != null) {
-            return castingCallRepository.findByRoleTypeAndStatusOrderByCreatedAtDesc(roleType, CastingStatus.OPEN)
-                    .stream()
-                    .map(this::mapToResponse)
-                    .toList();
-        }
-        return castingCallRepository.findByStatusOrderByCreatedAtDesc(CastingStatus.OPEN)
-                .stream()
+        LocalDate today = LocalDate.now();
+        List<CastingCall> calls = (roleType != null)
+                ? castingCallRepository.findByRoleTypeAndStatusOrderByCreatedAtDesc(roleType, CastingStatus.OPEN)
+                : castingCallRepository.findByStatusOrderByCreatedAtDesc(CastingStatus.OPEN);
+
+        return calls.stream()
+                .filter(c -> c.getStatus() == CastingStatus.OPEN && (c.getApplicationDeadline() == null || !c.getApplicationDeadline().isBefore(today)))
                 .map(this::mapToResponse)
                 .toList();
     }
@@ -200,6 +212,11 @@ public class CastingCallService {
                 .map(ProfessionalProfile::getCompanyName)
                 .orElse(null);
 
+        CastingStatus effectiveStatus = call.getStatus();
+        if (effectiveStatus == CastingStatus.OPEN && call.getApplicationDeadline() != null && call.getApplicationDeadline().isBefore(LocalDate.now())) {
+            effectiveStatus = CastingStatus.CLOSED;
+        }
+
         return CastingCallResponse.builder()
                 .id(call.getId())
                 .postedByUserId(call.getPostedBy().getId())
@@ -224,7 +241,7 @@ public class CastingCallService {
                 .gender(call.getGender())
                 .height(call.getHeight())
                 .weight(call.getWeight())
-                .status(call.getStatus())
+                .status(effectiveStatus)
                 .applicantCount(applicantCount)
                 .createdAt(call.getCreatedAt())
                 .updatedAt(call.getUpdatedAt())

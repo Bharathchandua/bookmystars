@@ -233,7 +233,7 @@ public class ShowcaseService {
         List<CastingCallResponse> activeOpportunities = castingCallRepository
                 .findByPostedByIdOrderByCreatedAtDesc(userId)
                 .stream()
-                .filter(c -> c.getStatus() == CastingStatus.OPEN)
+                .filter(c -> c.getStatus() == CastingStatus.OPEN && (c.getApplicationDeadline() == null || !c.getApplicationDeadline().isBefore(java.time.LocalDate.now())))
                 .map(this::mapCastingCallToResponse)
                 .toList();
 

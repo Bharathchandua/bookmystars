@@ -49,21 +49,21 @@ export default function Messages() {
   useEffect(() => {
     sendHeartbeat();
     const heartbeatInterval = setInterval(() => {
-      if (!document.hidden) {
-        sendHeartbeat();
-      }
-    }, 12000);
+      sendHeartbeat();
+    }, 10000);
 
     const handleVisibilityChange = () => {
-      if (document.hidden) {
-        sendOffline();
-      } else {
+      if (!document.hidden) {
         sendHeartbeat();
       }
     };
 
     const handleBeforeUnload = () => {
-      sendOffline();
+      try {
+        navigator.sendBeacon?.('/api/chat/presence/offline');
+      } catch (e) {
+        sendOffline();
+      }
     };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -73,7 +73,6 @@ export default function Messages() {
       clearInterval(heartbeatInterval);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("beforeunload", handleBeforeUnload);
-      sendOffline();
     };
   }, []);
 
@@ -215,6 +214,9 @@ export default function Messages() {
             id: m.id,
             sender: isMe ? "me" : "them",
             text: m.messageText,
+            deliveryStatus: m.deliveryStatus || "SENT",
+            readAt: m.readAt,
+            deliveredAt: m.deliveredAt,
             time: m.createdAt
               ? new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
               : "Just now",
@@ -447,6 +449,7 @@ export default function Messages() {
       id: `tmp-${Date.now()}`,
       sender: "me",
       text,
+      deliveryStatus: "SENT",
       time: timeString,
       read: true
     };

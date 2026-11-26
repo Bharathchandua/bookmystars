@@ -57,6 +57,16 @@ public class ChatMessage {
     @Column(name = "file_size")
     private Long fileSize;
 
+    @Column(name = "delivery_status", length = 20)
+    @Builder.Default
+    private String deliveryStatus = "SENT"; // "SENT", "DELIVERED", "SEEN"
+
+    @Column(name = "read_at")
+    private LocalDateTime readAt;
+
+    @Column(name = "delivered_at")
+    private LocalDateTime deliveredAt;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 }

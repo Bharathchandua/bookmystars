@@ -12,7 +12,7 @@ export const BACKENDS = {
   cloud: {
     client: 'https://bookmystarsproduct.cloudjiffy.net/bmsclient',
     users: 'https://bookmystarsproduct.cloudjiffy.net/bmsuser',
-    userUi: 'https://userbms.netlify.app',
+    userUi: 'https://userbms.pages.dev',
   },
 };
 
@@ -29,6 +29,8 @@ export const USER_BACKEND_URL =
 export const API_BASE_URL =
   typeof window !== 'undefined' && localStorage.getItem('bms_client_api_override')
     ? `${localStorage.getItem('bms_client_api_override')}/api`
+    : import.meta.env.PROD
+    ? `${BACKENDS.cloud.client}/api`
     : '/api';
 
 export default API_BASE_URL;
