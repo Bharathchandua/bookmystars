@@ -95,6 +95,10 @@ export default function PortfolioHighlights({ photos = [], onViewFullPortfolio }
                   alt={`Portfolio ${globalIdx + 1}`}
                   className={`prof-portfolio-img${isNew ? " zoom-enter" : ""}`}
                   onClick={onViewFullPortfolio}
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80";
+                  }}
                 />
               );
             })}

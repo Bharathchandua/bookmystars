@@ -1,5 +1,6 @@
 import apiClient from "../../../../shared/services/axiosConfig";
 import { extractError } from "../apiHelpers";
+import { getStoredUser } from "../auth/sessionApi";
 
 // ==========================================
 // CHAT & MESSAGES APIs (/api/chat)
@@ -205,7 +206,9 @@ export async function sendHeartbeat() {
 
 export async function sendOffline() {
   try {
-    const response = await apiClient.post('/chat/presence/offline');
+    const user = getStoredUser();
+    const email = user?.email;
+    const response = await apiClient.post(`/chat/presence/offline${email ? `?email=${encodeURIComponent(email)}` : ""}`, { email });
     return response.data;
   } catch (err) {
     return { status: "ERROR" };

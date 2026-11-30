@@ -29,6 +29,7 @@ public class ChatService {
     private final BookingRequestRepository bookingRequestRepository;
     private final ProfileAccessRequestRepository profileAccessRequestRepository;
     private final CastingCallRepository castingCallRepository;
+    private final UserPresenceRepository userPresenceRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
@@ -212,6 +213,9 @@ public class ChatService {
             finalText = (fileName != null && !fileName.trim().isEmpty()) ? fileName.trim() : "Shared " + (mediaType != null ? mediaType.toLowerCase() : "media");
         }
 
+        Long targetRecipId = recipient != null ? recipient.getId() : recipientId;
+        boolean isRecipientOnline = (targetRecipId != null && isUserOnline(targetRecipId));
+
         ChatMessage msg = ChatMessage.builder()
                 .bookingId(bookingId)
                 .conversationKey(conversationKey)
@@ -219,13 +223,15 @@ public class ChatService {
                 .senderId(sender.getId())
                 .senderName(sender.getFullName())
                 .senderRole(sender.getAccountType() != null ? sender.getAccountType().name() : "USER")
-                .recipientId(recipient != null ? recipient.getId() : recipientId)
+                .recipientId(targetRecipId)
                 .recipientName(recipient != null ? recipient.getFullName() : null)
                 .messageText(finalText)
                 .mediaUrl(mediaUrl)
                 .mediaType(mediaType)
                 .fileName(fileName)
                 .fileSize(fileSize)
+                .deliveryStatus(isRecipientOnline ? "DELIVERED" : "SENT")
+                .deliveredAt(isRecipientOnline ? LocalDateTime.now() : null)
                 .createdAt(LocalDateTime.now())
                 .build();
 
@@ -1093,6 +1099,63 @@ public class ChatService {
                 .build();
     }
 
+    @Transactional
+    public Map<String, Object> markThreadMessagesAsSeen(String threadKey, String readerEmail) {
+        Map<String, Object> response = new HashMap<>();
+        if (threadKey == null || threadKey.trim().isEmpty() || readerEmail == null || readerEmail.trim().isEmpty()) {
+            response.put("success", false);
+            return response;
+        }
+
+        User reader = userRepository.findByEmail(readerEmail).orElse(null);
+        if (reader == null) {
+            response.put("success", false);
+            return response;
+        }
+
+        Long bookingId = null;
+        if (threadKey.startsWith("book-")) {
+            try {
+                bookingId = Long.parseLong(threadKey.substring(5));
+            } catch (NumberFormatException ignored) {}
+        }
+
+        String canonicalKey = canonicalizeThreadKey(threadKey);
+        int updatedCount = chatMessageRepository.markThreadSeen(threadKey, bookingId, reader.getId(), LocalDateTime.now());
+        if (canonicalKey != null && !canonicalKey.equals(threadKey)) {
+            updatedCount += chatMessageRepository.markThreadSeen(canonicalKey, bookingId, reader.getId(), LocalDateTime.now());
+        }
+
+        if (canonicalKey != null && canonicalKey.startsWith("user-")) {
+            String[] parts = canonicalKey.split("-");
+            if (parts.length == 3) {
+                try {
+                    long id1 = Long.parseLong(parts[1]);
+                    long id2 = Long.parseLong(parts[2]);
+                    long otherId = (reader.getId().equals(id1)) ? id2 : id1;
+                    updatedCount += chatMessageRepository.markDirectMessagesSeen(canonicalKey, otherId, reader.getId(), LocalDateTime.now());
+                } catch (Exception ignored) {}
+            }
+        }
+
+        response.put("success", true);
+        response.put("updatedCount", updatedCount);
+        return response;
+    }
+
+    @Transactional
+    public void markMessagesAsDeliveredForUser(Long userId) {
+        if (userId == null) return;
+        try {
+            List<ChatMessage> undelivered = chatMessageRepository.findUndeliveredMessagesForUser(userId);
+            if (undelivered != null && !undelivered.isEmpty()) {
+                chatMessageRepository.markDeliveredForRecipient(userId, LocalDateTime.now());
+            }
+        } catch (Exception e) {
+            log.warn("Failed to mark messages as delivered for user {}: {}", userId, e.getMessage());
+        }
+    }
+
     // =========================================================================
     // REAL-TIME PRESENCE & TYPING METHODS
     // =========================================================================
@@ -1100,8 +1163,26 @@ public class ChatService {
     private static final Map<Long, Long> onlineHeartbeats = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Map<String, Map<Long, Long>> threadTypingStatus = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private static final long ONLINE_TIMEOUT_MS = 30_000L;
+    private static final long ONLINE_TIMEOUT_MS = 20_000L;
     private static final long TYPING_TIMEOUT_MS = 6_000L;
+
+    @jakarta.annotation.PostConstruct
+    public void initPresenceTable() {
+        if (jdbcTemplate != null) {
+            try {
+                jdbcTemplate.execute(
+                    "CREATE TABLE IF NOT EXISTS user_presence (" +
+                    "user_id BIGINT PRIMARY KEY, " +
+                    "last_heartbeat BIGINT, " +
+                    "active_thread VARCHAR(255), " +
+                    "last_typing BIGINT)"
+                );
+                log.info("Ensured user_presence table exists in database.");
+            } catch (Exception e) {
+                log.warn("Could not ensure user_presence table exists: {}", e.getMessage());
+            }
+        }
+    }
 
     public String canonicalizeThreadKey(String threadKey) {
         if (threadKey == null) return null;
@@ -1120,35 +1201,53 @@ public class ChatService {
     }
 
     public void recordHeartbeat(String userEmail) {
-        User user = userRepository.findByEmail(userEmail).orElse(null);
+        if (userEmail == null || userEmail.trim().isEmpty()) return;
+        User user = userRepository.findByEmail(userEmail.trim()).orElse(null);
         if (user != null) {
             long now = System.currentTimeMillis();
             onlineHeartbeats.put(user.getId(), now);
-            if (jdbcTemplate != null) {
+            if (userPresenceRepository != null) {
                 try {
-                    jdbcTemplate.update(
-                        "INSERT INTO user_presence (user_id, last_heartbeat) VALUES (?, ?) " +
-                        "ON CONFLICT (user_id) DO UPDATE SET last_heartbeat = EXCLUDED.last_heartbeat",
-                        user.getId(), now
-                    );
+                    UserPresence up = userPresenceRepository.findById(user.getId())
+                            .orElse(UserPresence.builder().userId(user.getId()).build());
+                    up.setLastHeartbeat(now);
+                    userPresenceRepository.save(up);
                 } catch (Exception e) {
-                    log.warn("Failed to persist heartbeat in user_presence: {}", e.getMessage());
+                    log.warn("Failed to persist heartbeat in userPresenceRepository: {}", e.getMessage());
                 }
+            }
+
+            // Immediately mark pending messages for this user as DELIVERED and notify senders
+            try {
+                markMessagesAsDeliveredForUser(user.getId());
+            } catch (Exception e) {
+                log.warn("Failed to auto-deliver messages on heartbeat for user {}: {}", user.getId(), e.getMessage());
+            }
+        }
+    }
+
+    public void recordOfflineByUserId(Long userId) {
+        if (userId == null) return;
+        onlineHeartbeats.remove(userId);
+        if (userPresenceRepository != null) {
+            try {
+                UserPresence up = userPresenceRepository.findById(userId)
+                        .orElse(UserPresence.builder().userId(userId).build());
+                up.setLastHeartbeat(0L);
+                up.setActiveThread(null);
+                up.setLastTyping(0L);
+                userPresenceRepository.save(up);
+            } catch (Exception e) {
+                log.warn("Failed to update offline in userPresenceRepository: {}", e.getMessage());
             }
         }
     }
 
     public void recordOffline(String userEmail) {
-        User user = userRepository.findByEmail(userEmail).orElse(null);
+        if (userEmail == null || userEmail.trim().isEmpty()) return;
+        User user = userRepository.findByEmail(userEmail.trim()).orElse(null);
         if (user != null) {
-            onlineHeartbeats.remove(user.getId());
-            if (jdbcTemplate != null) {
-                try {
-                    jdbcTemplate.update("UPDATE user_presence SET last_heartbeat = 0, active_thread = NULL, last_typing = 0 WHERE user_id = ?", user.getId());
-                } catch (Exception e) {
-                    log.warn("Failed to update offline in user_presence: {}", e.getMessage());
-                }
-            }
+            recordOfflineByUserId(user.getId());
         }
     }
 
@@ -1159,19 +1258,15 @@ public class ChatService {
         if (localLastSeen != null && (now - localLastSeen) < ONLINE_TIMEOUT_MS) {
             return true;
         }
-        if (jdbcTemplate != null) {
+        if (userPresenceRepository != null) {
             try {
-                List<Long> rows = jdbcTemplate.query(
-                    "SELECT last_heartbeat FROM user_presence WHERE user_id = ?",
-                    (rs, rowNum) -> rs.getLong("last_heartbeat"),
-                    userId
-                );
-                if (!rows.isEmpty()) {
-                    long dbLastSeen = rows.get(0);
-                    return (now - dbLastSeen) < ONLINE_TIMEOUT_MS;
+                Optional<UserPresence> presenceOpt = userPresenceRepository.findById(userId);
+                if (presenceOpt.isPresent()) {
+                    Long dbLastSeen = presenceOpt.get().getLastHeartbeat();
+                    return dbLastSeen != null && (now - dbLastSeen) < ONLINE_TIMEOUT_MS;
                 }
             } catch (Exception e) {
-                log.warn("Failed to query user_presence: {}", e.getMessage());
+                log.warn("Failed to query userPresenceRepository: {}", e.getMessage());
             }
         }
         return false;
@@ -1192,20 +1287,17 @@ public class ChatService {
                 }
             }
         }
-        if (!missingFromLocal.isEmpty() && jdbcTemplate != null) {
+        if (!missingFromLocal.isEmpty() && userPresenceRepository != null) {
             try {
-                String inSql = String.join(",", Collections.nCopies(missingFromLocal.size(), "?"));
-                jdbcTemplate.query(
-                    "SELECT user_id, last_heartbeat FROM user_presence WHERE user_id IN (" + inSql + ")",
-                    rs -> {
-                        long uid = rs.getLong("user_id");
-                        long dbLastSeen = rs.getLong("last_heartbeat");
-                        result.put(uid, (now - dbLastSeen) < ONLINE_TIMEOUT_MS);
-                    },
-                    missingFromLocal.toArray()
-                );
+                List<UserPresence> presences = userPresenceRepository.findAllById(missingFromLocal);
+                for (UserPresence up : presences) {
+                    if (up != null && up.getUserId() != null) {
+                        Long dbLastSeen = up.getLastHeartbeat();
+                        result.put(up.getUserId(), dbLastSeen != null && (now - dbLastSeen) < ONLINE_TIMEOUT_MS);
+                    }
+                }
             } catch (Exception e) {
-                log.warn("Failed batch query user_presence: {}", e.getMessage());
+                log.warn("Failed batch query userPresenceRepository: {}", e.getMessage());
             }
         }
         for (Long uid : missingFromLocal) {
@@ -1228,22 +1320,20 @@ public class ChatService {
             userTypingMap.remove(user.getId());
         }
 
-        if (jdbcTemplate != null) {
+        if (userPresenceRepository != null) {
             try {
+                UserPresence up = userPresenceRepository.findById(user.getId())
+                        .orElse(UserPresence.builder().userId(user.getId()).build());
                 if (isTyping) {
-                    jdbcTemplate.update(
-                        "INSERT INTO user_presence (user_id, last_heartbeat, active_thread, last_typing) " +
-                        "VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET active_thread = EXCLUDED.active_thread, last_typing = EXCLUDED.last_typing",
-                        user.getId(), now, canonicalKey, now
-                    );
+                    up.setActiveThread(canonicalKey);
+                    up.setLastTyping(now);
                 } else {
-                    jdbcTemplate.update(
-                        "UPDATE user_presence SET active_thread = NULL, last_typing = 0 WHERE user_id = ?",
-                        user.getId()
-                    );
+                    up.setActiveThread(null);
+                    up.setLastTyping(0L);
                 }
+                userPresenceRepository.save(up);
             } catch (Exception e) {
-                log.warn("Failed to persist typing in user_presence: {}", e.getMessage());
+                log.warn("Failed to persist typing in userPresenceRepository: {}", e.getMessage());
             }
         }
     }
@@ -1278,21 +1368,20 @@ public class ChatService {
             }
         }
 
-        // 2. Check cross-service database user_presence
-        if (jdbcTemplate != null) {
+        // 2. Check cross-service database user_presence safely
+        if (userPresenceRepository != null) {
             try {
                 long threshold = now - TYPING_TIMEOUT_MS;
-                List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                    "SELECT u.id, u.full_name FROM user_presence up JOIN users u ON up.user_id = u.id " +
-                    "WHERE up.active_thread = ? AND up.user_id != ? AND up.last_typing > ? LIMIT 1",
-                    canonicalKey, (myId != null ? myId : -1L), threshold
-                );
-                if (!rows.isEmpty()) {
-                    Map<String, Object> row = rows.get(0);
-                    response.put("isTyping", true);
-                    response.put("typistId", row.get("id"));
-                    response.put("typistName", row.get("full_name"));
-                    return response;
+                List<UserPresence> allTyping = userPresenceRepository.findAll();
+                for (UserPresence up : allTyping) {
+                    if (canonicalKey.equals(up.getActiveThread()) && (myId == null || !myId.equals(up.getUserId())) && up.getLastTyping() != null && up.getLastTyping() > threshold) {
+                        User typist = userRepository.findById(up.getUserId()).orElse(null);
+                        String typistName = typist != null ? typist.getFullName() : "User";
+                        response.put("isTyping", true);
+                        response.put("typistId", up.getUserId());
+                        response.put("typistName", typistName);
+                        return response;
+                    }
                 }
             } catch (Exception e) {
                 log.warn("Failed to query thread typing status: {}", e.getMessage());

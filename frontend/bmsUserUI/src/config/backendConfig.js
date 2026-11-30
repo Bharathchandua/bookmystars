@@ -21,6 +21,6 @@ const savedOverride = typeof window !== 'undefined' ? localStorage.getItem('bms_
 export const API_BASE_URL =
   savedOverride ||
   import.meta.env.VITE_API_BASE_URL ||
-  (import.meta.env.PROD ? BACKENDS.cloud.users : BACKENDS[BACKEND_ENV].users);
+  (import.meta.env.PROD ? `${BACKENDS.cloud.users}/api` : `${BACKENDS[BACKEND_ENV].users}/api`);
 
 export default BACKENDS;

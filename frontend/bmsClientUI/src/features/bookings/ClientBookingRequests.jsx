@@ -34,7 +34,6 @@ const DEFAULT_AVATARS = [
 
 function resolvePhotoUrl(photoUrl, idx = 0) {
   if (!photoUrl) return DEFAULT_AVATARS[idx % DEFAULT_AVATARS.length];
-  if (photoUrl.startsWith("http://") || photoUrl.startsWith("https://")) return photoUrl;
   return getFullImageUrl(photoUrl);
 }
 

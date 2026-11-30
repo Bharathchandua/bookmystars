@@ -183,9 +183,16 @@ export default function ChatWindow({
     const val = e.target.value;
     setInputText(val);
     if (onTyping) {
+      if (!val.trim()) {
+        if (typingDebounceRef.current) clearTimeout(typingDebounceRef.current);
+        typingThrottleRef.current = 0;
+        onTyping(false);
+        return;
+      }
+
       const now = Date.now();
-      // Throttle typing pings so we only send at most once every 2 seconds
-      if (now - typingThrottleRef.current > 2000) {
+      // Throttle typing pings so we only send at most once every 1.5 seconds
+      if (now - typingThrottleRef.current > 1500) {
         typingThrottleRef.current = now;
         onTyping(true);
       }
@@ -193,7 +200,7 @@ export default function ChatWindow({
       typingDebounceRef.current = setTimeout(() => {
         onTyping(false);
         typingThrottleRef.current = 0;
-      }, 3500);
+      }, 2000);
     }
   };
 

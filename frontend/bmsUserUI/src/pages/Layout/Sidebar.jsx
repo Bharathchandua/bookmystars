@@ -16,11 +16,11 @@ import {
   DollarSign,
   Star,
   Settings,
-  Crown,
   ChevronLeft,
   ChevronRight,
   Menu,
-  Briefcase
+  Briefcase,
+  Megaphone
 } from "lucide-react";
 import logo from "../../assets/logo.png";
 import { getStoredUser } from "../../features/bms/api/auth/authApi";
@@ -34,6 +34,7 @@ export default function Sidebar({ isOpen, isPinned, onToggle, onHoverOpen, onHov
 
   const proMenuItems = [
     { id: "pro-dashboard", label: "Talent Discovery",  icon: Briefcase,       path: "/professional/dashboard" },
+    { id: "marketing",     label: "Marketing",         icon: Megaphone,       path: "/marketing" },
     { id: "messages",      label: "Messages",          icon: MessageSquare,   path: "/messages" },
     { id: "contacts",      label: "Contacts",          icon: Users,           path: "/contacts" },
     { id: "settings",      label: "Settings",          icon: Settings,        path: "/profile?tab=overview" },
@@ -45,6 +46,7 @@ export default function Sidebar({ isOpen, isPinned, onToggle, onHoverOpen, onHov
     { id: "media",        label: "My Media",            icon: Film,            path: "/my-media" },
     { id: "auditions",    label: "Auditions & Castings",icon: Sparkles,        path: "/auditions" },
     { id: "opportunities",label: "Opportunities",       icon: Compass,         path: "/opportunities" },
+    { id: "marketing",    label: "Marketing",           icon: Megaphone,       path: "/marketing" },
     { id: "bookings",     label: "Bookings",            icon: CalendarDays,    path: "/bookings" },
     { id: "calendar",     label: "Calendar",            icon: Calendar,        path: "/calendar" },
     { id: "messages",     label: "Messages",            icon: MessageSquare,   path: "/messages" },
@@ -136,35 +138,6 @@ export default function Sidebar({ isOpen, isPinned, onToggle, onHoverOpen, onHov
               </PagesButton>
             );
           })}
-
-          {/* Upgrade Card placed directly inside the menu flow */}
-          <div className="db-sidebar-premium-inline">
-            {isOpen ? (
-              <div className="db-premium-box">
-                <div className="db-premium-crown">
-                  <Crown size={24} className="text-white" />
-                </div>
-                <h4>Upgrade to Premium</h4>
-                <p>Get more visibility and exclusive opportunities.</p>
-                <PagesButton className="db-premium-btn">
-                  Upgrade Now
-                </PagesButton>
-              </div>
-            ) : (
-              <PagesButton
-                onClick={onToggle}
-                className="db-sidebar-premium-collapsed-btn"
-                aria-label="Upgrade to Premium"
-              >
-                <Crown size={18} className="text-yellow-400 fill-yellow-400" />
-                
-                {/* Tooltip */}
-                <span className="premium-tooltip">
-                  Upgrade to Premium
-                </span>
-              </PagesButton>
-            )}
-          </div>
         </nav>
       </aside>
     </>

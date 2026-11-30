@@ -7,6 +7,7 @@ import DynamicRoleManagementDesk from "./components/DynamicRoleManagementDesk.js
 import AdminSkillsDesk from "./components/AdminSkillsDesk.jsx";
 import PartnerVerificationDesk from "./PartnerVerificationDesk.jsx";
 import ClientVerificationDesk from "./ClientVerificationDesk.jsx";
+import MarketingDesk from "./components/MarketingDesk.jsx";
 import { getStoredAdmin, getAdminOverviewMetrics, releaseEscrowPayout, awardVerifiedBadge, fetchCurrentAdmin } from "../../features/bms/api/admin/adminApi";
 import { showSuccess, showWarning, showError } from "../../shared/utils/alert";
 import { 
@@ -620,6 +621,25 @@ export default function AdminDashboard() {
                   onTabChange={setActiveTab}
                 />
               </>
+            )}
+
+            {/* TAB: MARKETING & BROADCASTS (Community & Targeted Ad Desk) */}
+            {(activeTab === "marketing" || activeTab === "client_marketing" || activeTab === "partner_marketing") && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between pb-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab(activeWorkspace === "client" ? "client_overview" : activeWorkspace === "partner" ? "partner_overview" : "overview")}
+                    className="px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <span>← Back to Command Center</span>
+                  </button>
+                  <span className="text-xs font-bold text-slate-400">
+                    Marketing Desk • Targeted Community Broadcasts & Lead Acquisition
+                  </span>
+                </div>
+                <MarketingDesk />
+              </div>
             )}
 
             {/* TAB: SKILLS & CRAFTS (Master Skills Catalog Management) */}

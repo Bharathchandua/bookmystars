@@ -387,6 +387,7 @@ export default function Messages() {
             if (
               !p || !d ||
               p.id !== d.id ||
+              p.online !== d.online ||
               p.lastMsg !== d.lastMsg ||
               p.time !== d.time ||
               p.unread !== d.unread ||

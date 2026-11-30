@@ -11,9 +11,12 @@ export default function Navbar({ isClientPartnerPage = false }) {
   const [currentUser, setCurrentUser] = useState(() => getStoredUser());
   const [menuOpen, setMenuOpen] = useState(false);
   const [servicesDropdownOpen, setServicesDropdownOpen] = useState(false);
+  const [mediaDropdownOpen, setMediaDropdownOpen] = useState(false);
   const location = useLocation();
   const servicesDropdownRef = useRef(null);   // desktop services wrapper
   const mobileServicesRef = useRef(null);     // mobile services wrapper
+  const mediaDropdownRef = useRef(null);      // desktop media wrapper
+  const mobileMediaRef = useRef(null);        // mobile media wrapper
   const navRef = useRef(null);               // entire nav element
 
   useEffect(() => {
@@ -42,6 +45,11 @@ export default function Navbar({ isClientPartnerPage = false }) {
     "Digital Marketing",
   ];
 
+  const mediaList = [
+    { label: "Book My Stars Magazines", path: "/media/magazines" },
+    { label: "Book My Stars TV Channel", path: "/media/tv-channel" },
+  ];
+
   // Click-outside: only mousedown — no touchstart or scroll listeners
   // (touchstart fires before click on mobile and breaks link navigation)
   useEffect(() => {
@@ -62,6 +70,18 @@ export default function Navbar({ isClientPartnerPage = false }) {
         setServicesDropdownOpen(false);
       }
 
+      // Close media dropdown when clicking outside
+      const outsideMediaDesktop =
+        mediaDropdownRef.current &&
+        !mediaDropdownRef.current.contains(target);
+      const outsideMediaMobile =
+        !mobileMediaRef.current ||
+        !mobileMediaRef.current.contains(target);
+
+      if (outsideMediaDesktop && outsideMediaMobile) {
+        setMediaDropdownOpen(false);
+      }
+
       // Close mobile menu when tapping outside the entire nav
       if (navRef.current && !navRef.current.contains(target)) {
         setMenuOpen(false);
@@ -76,11 +96,13 @@ export default function Navbar({ isClientPartnerPage = false }) {
   useEffect(() => {
     setMenuOpen(false);
     setServicesDropdownOpen(false);
+    setMediaDropdownOpen(false);
   }, [location.pathname]);
 
   const closeAll = () => {
     setMenuOpen(false);
     setServicesDropdownOpen(false);
+    setMediaDropdownOpen(false);
   };
 
   const isClientPage = location.pathname === "/become-client";
@@ -95,8 +117,10 @@ export default function Navbar({ isClientPartnerPage = false }) {
 
   const getDashboardLabel = () => "Dashboard";
 
-  const handleSignOut = () => {
-    logoutUser();
+  const handleSignOut = async () => {
+    try {
+      await logoutUser();
+    } catch (e) {}
     setCurrentUser(null);
     closeAll();
     window.dispatchEvent(new Event("auth_changed"));
@@ -244,14 +268,38 @@ export default function Navbar({ isClientPartnerPage = false }) {
             }
             if (l === "Media") {
               return (
-                <Link
+                <div
                   key={l}
-                  to="/media"
-                  onClick={handleMediaClick}
-                  className="nav-link-custom"
+                  className="nav-dropdown-wrapper"
+                  ref={mediaDropdownRef}
+                  onMouseEnter={() => setMediaDropdownOpen(true)}
+                  onMouseLeave={() => setMediaDropdownOpen(false)}
                 >
-                  {l}
-                </Link>
+                  <button
+                    onClick={() => setMediaDropdownOpen(!mediaDropdownOpen)}
+                    className="nav-dropdown-trigger"
+                  >
+                    <span className="nav-link-custom">{l}</span>
+                    <ChevronDown
+                      size={14}
+                      className={`nav-dropdown-chevron ${mediaDropdownOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                  {mediaDropdownOpen && (
+                    <div className="nav-dropdown-menu animate-fadeIn">
+                      {mediaList.map((item) => (
+                        <Link
+                          key={item.label}
+                          to={item.path}
+                          onClick={closeAll}
+                          className="nav-dropdown-item"
+                        >
+                          {item.label}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
               );
             }
             if (l === "Become a Client") {
@@ -385,13 +433,32 @@ export default function Navbar({ isClientPartnerPage = false }) {
             }
             if (l === "Media") {
               return (
-                <Link
-                  key={l}
-                  to="/media"
-                  onClick={handleMediaClick}
-                >
-                  {l}
-                </Link>
+                <div key={l} className="mobile-dropdown-wrapper" ref={mobileMediaRef}>
+                  <button
+                    onClick={() => setMediaDropdownOpen((prev) => !prev)}
+                    className="mobile-dropdown-trigger"
+                  >
+                    {l}{" "}
+                    <ChevronDown
+                      size={16}
+                      className={`mobile-dropdown-chevron ${mediaDropdownOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                  {mediaDropdownOpen && (
+                    <div className="mobile-dropdown-menu">
+                      {mediaList.map((item) => (
+                        <Link
+                          key={item.label}
+                          to={item.path}
+                          onClick={closeAll}
+                          className="mobile-dropdown-item"
+                        >
+                          {item.label}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
               );
             }
             if (l === "Become a Client") {

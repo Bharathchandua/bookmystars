@@ -2,6 +2,8 @@ import apiClient from "../../../../shared/services/axiosConfig";
 import { extractError } from "../apiHelpers";
 import { emitLiveSync } from "../../../../shared/utils/liveSync";
 
+const CLOUD_USER_BACKEND = "https://bookmystarsproduct.cloudjiffy.net/bmsuser";
+
 /**
  * Helper to format relative image URL to full URL
  */
@@ -9,13 +11,27 @@ export function resolveImageUrl(url) {
   if (!url) return "";
   if (typeof url !== "string") {
     if (url && typeof url.photoUrl === "string") url = url.photoUrl;
+    else if (url && typeof url.imageUrl === "string") url = url.imageUrl;
     else if (url && typeof url.url === "string") url = url.url;
     else return "";
   }
-  if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("data:") || url.startsWith("blob:")) {
+  if (url.startsWith("data:") || url.startsWith("blob:")) {
     return url;
   }
-  return url.startsWith("/") ? url : `/${url}`;
+  if (url.startsWith("http://") || url.startsWith("https://")) {
+    if (import.meta.env.PROD && url.includes("localhost")) {
+      return url.replace(/https?:\/\/localhost(:\d+)?/, CLOUD_USER_BACKEND);
+    }
+    return url;
+  }
+  const cleanPath = url.startsWith("/") ? url : `/${url}`;
+  if (cleanPath.startsWith("/banners/")) {
+    return cleanPath;
+  }
+  if (import.meta.env.PROD) {
+    return `${CLOUD_USER_BACKEND}${cleanPath}`;
+  }
+  return cleanPath;
 }
 
 /**

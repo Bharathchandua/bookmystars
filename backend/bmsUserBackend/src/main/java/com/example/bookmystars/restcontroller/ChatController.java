@@ -258,9 +258,23 @@ public class ChatController {
     }
 
     @PostMapping("/presence/offline")
-    public ResponseEntity<Map<String, Object>> recordOffline(Authentication authentication) {
-        String email = authentication.getName();
-        chatService.recordOffline(email);
+    public ResponseEntity<Map<String, Object>> recordOffline(
+            Authentication authentication,
+            @RequestParam(required = false) String email,
+            @RequestBody(required = false) Map<String, Object> body) {
+        String targetEmail = null;
+        if (authentication != null && authentication.isAuthenticated() && !"anonymousUser".equalsIgnoreCase(authentication.getName())) {
+            targetEmail = authentication.getName();
+        }
+        if (targetEmail == null && email != null && !email.trim().isEmpty()) {
+            targetEmail = email.trim();
+        }
+        if (targetEmail == null && body != null && body.get("email") != null) {
+            targetEmail = String.valueOf(body.get("email")).trim();
+        }
+        if (targetEmail != null && !targetEmail.isEmpty()) {
+            chatService.recordOffline(targetEmail);
+        }
         return ResponseEntity.ok(Map.of("status", "OFFLINE"));
     }
 

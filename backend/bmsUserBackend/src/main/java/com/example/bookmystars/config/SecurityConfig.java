@@ -78,13 +78,16 @@ public class SecurityConfig {
                         // 1. Always permit all CORS preflight OPTIONS requests
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                        // 2. Public authentication & self-registration endpoints
+                        // 2. Public authentication & self-registration endpoints & WebSocket handshake
                         .requestMatchers(
                                 "/",
                                 "/api/health",
                                 "/error",
+                                "/ws/**",
+                                "/api/ws/**",
                                 "/api/auth/**",
                                 "/api/admin/auth/**",
+                                "/api/chat/presence/offline",
                                 "/api/partners/register",
                                 "/api/clients/register"
                         ).permitAll()
@@ -105,6 +108,7 @@ public class SecurityConfig {
                         // 4. Public discovery, master metadata, and Swagger documentation
                         .requestMatchers(
                                 "/api/public/**",
+                                "/api/marketing/**",
                                 "/api/profile/public/**",
                                 "/api/profile/access-request/**",
                                 "/api/professional/castings/public",

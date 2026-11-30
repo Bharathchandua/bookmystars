@@ -29,6 +29,8 @@ import {
   setTypingStatus,
   getThreadTypingStatus
 } from "../../features/bms/api";
+import chatSocket from "../../features/bms/services/chatSocket.js";
+import { API_BASE_URL } from "../../shared/services/BaseUrl";
 import { showSuccess, showError } from "../../shared/utils/alert";
 import "./messages.css";
 import "./messages-mobile.css";
@@ -108,11 +110,26 @@ export default function Messages() {
 
     // 4. Mark offline on window close or page refresh
     const handleBeforeUnload = () => {
+      const stored = getStoredUser();
+      const email = stored?.email;
+      const offlineUrl = `${API_BASE_URL}/chat/presence/offline${email ? `?email=${encodeURIComponent(email)}` : ""}`;
       try {
-        navigator.sendBeacon?.('/api/chat/presence/offline');
-      } catch (e) {
-        sendOffline();
-      }
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon(offlineUrl);
+        }
+      } catch (e) {}
+      try {
+        const token = sessionStorage.getItem("bms_token") || localStorage.getItem("bms_token");
+        fetch(offlineUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({ email }),
+          keepalive: true
+        }).catch(() => {});
+      } catch (e) {}
     };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -122,6 +139,7 @@ export default function Messages() {
       clearInterval(heartbeatInterval);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("beforeunload", handleBeforeUnload);
+      sendOffline().catch(() => {});
     };
   }, []);
 
@@ -392,6 +410,7 @@ export default function Messages() {
               p.lastMsg !== d.lastMsg ||
               p.time !== d.time ||
               p.unread !== d.unread ||
+              p.online !== d.online ||
               p.chatRequest?.status !== d.chatRequest?.status ||
               p.chatRequest?.rawStatus !== d.chatRequest?.rawStatus
             ) {
@@ -437,6 +456,7 @@ export default function Messages() {
 
         const activeServerMsgs = serverMsgs.filter((m) => !deletedForMeSet.has(m.id));
 
+        let hasUnseenForMe = false;
         const mapped = activeServerMsgs.map((m) => {
           const senderIdStr = m.senderId != null ? String(m.senderId).trim() : "";
           const isSystem = m.senderRole === "SYSTEM" || 
@@ -459,6 +479,10 @@ export default function Messages() {
             isMe = isProfessional ? m.senderRole === "PROFESSIONAL" : m.senderRole !== "PROFESSIONAL";
           }
 
+          if (!isMe && m.deliveryStatus !== "SEEN") {
+            hasUnseenForMe = true;
+          }
+
           return {
             id: m.id,
             sender: isMe ? "me" : "them",
@@ -477,6 +501,11 @@ export default function Messages() {
             senderName: m.senderName
           };
         });
+
+        if (hasUnseenForMe && !document.hidden) {
+          markThreadAsSeen(threadKey).catch(() => {});
+          chatSocket.sendSeen(threadKey, currentUserEmail);
+        }
 
         // Only update chatMessages state if the message list actually changed (prevents re-render cycles & scroll jumps)
         const newSig = serverMsgs.map(m => `${m.id}-${m.deliveryStatus}-${m.createdAt}`).join("|");
@@ -571,6 +600,187 @@ export default function Messages() {
       initializedCardsRef.current.add(activeChatId);
     }
   }, [activeChatId, isProfessional]);
+
+  // Real-Time Persistent WebSocket Connection & Subscriptions (Zero-latency instant updates)
+  useEffect(() => {
+    chatSocket.connect();
+
+    // 1. Subscribe to live presence (Instant Online / Offline)
+    const unsubPresence = chatSocket.subscribeToPresence((event) => {
+      if (!event) return;
+      const isOnline = event.type === "USER_ONLINE";
+      const targetUid = event.userId;
+      const targetEmail = event.userEmail;
+
+      setConversations((prev) =>
+        prev.map((c) => {
+          const matchId = targetUid && (
+            (c.targetUserId && String(c.targetUserId) === String(targetUid)) ||
+            (c.id && (c.id === `user-${targetUid}` || c.id.split("-").includes(String(targetUid)))) ||
+            (c.conversationKey && (c.conversationKey === `user-${targetUid}` || c.conversationKey.split("-").includes(String(targetUid))))
+          );
+          const matchEmail = targetEmail && c.email && c.email.toLowerCase() === targetEmail.toLowerCase();
+          if (matchId || matchEmail) {
+            return { ...c, online: isOnline };
+          }
+          return c;
+        })
+      );
+    });
+
+    // 2. Periodic presence sync of active conversation
+    const activePresenceInterval = setInterval(async () => {
+      const curr = activeChatRef.current;
+      const targetUid = curr?.targetUserId || resolveTargetUserId(curr?.id || activeChatIdRef.current);
+      if (targetUid) {
+        try {
+          const res = await getUserPresence(targetUid);
+          const isOnline = Boolean(res?.isOnline);
+          setConversations((prev) =>
+            prev.map((c) => {
+              if (
+                (c.targetUserId && String(c.targetUserId) === String(targetUid)) ||
+                (c.id && c.id.split("-").includes(String(targetUid)))
+              ) {
+                if (c.online === isOnline) return c;
+                return { ...c, online: isOnline };
+              }
+              return c;
+            })
+          );
+        } catch (ignored) {}
+      }
+    }, 5000);
+
+    return () => {
+      unsubPresence();
+      clearInterval(activePresenceInterval);
+      chatSocket.disconnect();
+    };
+  }, []);
+
+  // 2. Subscribe to active chat thread (Instant Messages, Ticks & Typing)
+  useEffect(() => {
+    if (!activeChatId) return;
+
+    // Immediately mark thread seen upon opening
+    markThreadAsSeen(activeChatId).catch(() => {});
+    chatSocket.sendSeen(activeChatId, currentUserEmail);
+
+    const unsubThread = chatSocket.subscribeToThread(activeChatId, (event) => {
+      if (!event || !event.type) return;
+
+      if (event.type === "NEW_MESSAGE" && event.message) {
+        const m = event.message;
+        const senderIdStr = m.senderId != null ? String(m.senderId).trim() : "";
+        const myIdStr = currentUserId != null ? String(currentUserId).trim() : "";
+        const isMe = (senderIdStr && myIdStr) ? (senderIdStr === myIdStr) : (m.senderEmail === currentUserEmail);
+
+        const newMsgObj = {
+          id: m.id,
+          sender: isMe ? "me" : "them",
+          isSystem: m.senderRole === "SYSTEM",
+          text: m.messageText,
+          mediaUrl: m.mediaUrl,
+          mediaType: m.mediaType,
+          fileName: m.fileName,
+          fileSize: m.fileSize,
+          deliveryStatus: m.deliveryStatus || "SENT",
+          readAt: m.readAt,
+          deliveredAt: m.deliveredAt,
+          time: m.createdAt
+            ? new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+            : "Just now",
+          senderName: m.senderName
+        };
+
+        setChatMessages((prev) => {
+          const threadList = prev[activeChatId] || [];
+          if (threadList.some((existing) => existing.id === m.id)) {
+            return {
+              ...prev,
+              [activeChatId]: threadList.map((msg) =>
+                msg.id === m.id ? { ...msg, deliveryStatus: m.deliveryStatus || msg.deliveryStatus } : msg
+              )
+            };
+          }
+          if (isMe) {
+            const tmpIdx = threadList.findIndex(
+              (msg) => String(msg.id).startsWith("tmp-") && msg.text === m.messageText
+            );
+            if (tmpIdx !== -1) {
+              const updated = [...threadList];
+              updated[tmpIdx] = newMsgObj;
+              return { ...prev, [activeChatId]: updated };
+            }
+          }
+          return {
+            ...prev,
+            [activeChatId]: [...threadList, newMsgObj]
+          };
+        });
+
+        // If message is from other user and chat is active & visible, instantly send seen ack
+        if (!isMe && !document.hidden) {
+          markThreadAsSeen(activeChatId).catch(() => {});
+          chatSocket.sendSeen(activeChatId, currentUserEmail);
+        }
+
+        // Update last message in conversation sidebar
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === activeChatId
+              ? {
+                  ...c,
+                  lastMsg: m.messageText || "Media shared",
+                  time: "Just now",
+                  unread: 0
+                }
+              : c
+          )
+        );
+      } else if (event.type === "DELIVERY_RECEIPT") {
+        // Instant Double Grey Ticks: Sent messages turn from SENT to DELIVERED
+        setChatMessages((prev) => {
+          const threadList = prev[activeChatId] || [];
+          let changed = false;
+          const updated = threadList.map((msg) => {
+            if (msg.sender === "me" && (msg.deliveryStatus === "SENT" || !msg.deliveryStatus)) {
+              changed = true;
+              return { ...msg, deliveryStatus: "DELIVERED" };
+            }
+            return msg;
+          });
+          return changed ? { ...prev, [activeChatId]: updated } : prev;
+        });
+      } else if (event.type === "READ_RECEIPT") {
+        // Instant Blue/Pink Ticks: All our sent messages are now SEEN
+        setChatMessages((prev) => {
+          const threadList = prev[activeChatId] || [];
+          let changed = false;
+          const updated = threadList.map((msg) => {
+            if (msg.sender === "me" && msg.deliveryStatus !== "SEEN") {
+              changed = true;
+              return { ...msg, deliveryStatus: "SEEN" };
+            }
+            return msg;
+          });
+          return changed ? { ...prev, [activeChatId]: updated } : prev;
+        });
+      } else if (event.type === "TYPING") {
+        if (event.userId && String(event.userId) !== String(currentUserId)) {
+          setTypingMap((prev) => ({
+            ...prev,
+            [activeChatId]: Boolean(event.isTyping)
+          }));
+        }
+      }
+    });
+
+    return () => {
+      unsubThread();
+    };
+  }, [activeChatId, currentUserId, currentUserEmail]);
 
   // Real-time live polling: update active thread and check request status dynamically every 4 seconds
   useEffect(() => {
@@ -1146,6 +1356,7 @@ export default function Messages() {
     setIsMobileChatOpen(true);
     setIsSidebarOpen(false);
     markThreadAsSeen(id).catch(() => {});
+    chatSocket.sendSeen(id, currentUserEmail);
   };
 
   // Clear unread badge on selecting chat
@@ -1229,7 +1440,7 @@ export default function Messages() {
     );
 
     try {
-      await sendThreadMessage(activeChatId, {
+      const serverDto = await sendThreadMessage(activeChatId, {
         messageText: text,
         mediaUrl,
         mediaType,
@@ -1239,6 +1450,25 @@ export default function Messages() {
         opportunityId: activeChat?.opportunityId,
         bookingId: activeChat?.bookingId
       });
+      if (serverDto && serverDto.id) {
+        setChatMessages((prev) => {
+          const threadList = prev[activeChatId] || [];
+          return {
+            ...prev,
+            [activeChatId]: threadList.map((msg) =>
+              msg.id === optimisticMsg.id
+                ? {
+                    ...msg,
+                    id: serverDto.id,
+                    deliveryStatus: serverDto.deliveryStatus || "SENT",
+                    readAt: serverDto.readAt,
+                    deliveredAt: serverDto.deliveredAt
+                  }
+                : msg
+            )
+          };
+        });
+      }
       fetchThreadMessages(activeChatId);
     } catch (err) {
       console.error("Failed to send chat message to database:", err);
@@ -1355,7 +1585,8 @@ export default function Messages() {
   const handleUserTyping = useCallback((isTyping) => {
     if (!activeChatId) return;
     setTypingStatus(activeChatId, isTyping);
-  }, [activeChatId]);
+    chatSocket.sendTyping(activeChatId, isTyping, currentUserEmail);
+  }, [activeChatId, currentUserEmail]);
 
   return (
     <AppLayout

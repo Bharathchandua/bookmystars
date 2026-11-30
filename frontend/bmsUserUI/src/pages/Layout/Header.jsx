@@ -40,8 +40,10 @@ export default function Header({
   const navigate = useNavigate();
   const storedUser = getStoredUser();
 
-  const handleLogout = () => {
-    logoutUser();
+  const handleLogout = async () => {
+    try {
+      await logoutUser();
+    } catch (e) {}
     setShowProfileMenu(false);
     navigate("/");
   };

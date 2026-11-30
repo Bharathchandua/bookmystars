@@ -40,6 +40,10 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
     @Query("UPDATE ChatMessage m SET m.deliveryStatus = 'SEEN', m.readAt = :now, m.deliveredAt = COALESCE(m.deliveredAt, :now) WHERE ((m.conversationKey = :key) OR (m.bookingId IS NOT NULL AND :bookingId IS NOT NULL AND m.bookingId = :bookingId)) AND (m.recipientId = :readerId OR (m.recipientId IS NULL AND m.senderId != :readerId)) AND (m.deliveryStatus != 'SEEN' OR m.deliveryStatus IS NULL)")
     int markThreadSeen(@Param("key") String key, @Param("bookingId") Long bookingId, @Param("readerId") Long readerId, @Param("now") java.time.LocalDateTime now);
 
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("UPDATE ChatMessage m SET m.deliveryStatus = 'SEEN', m.readAt = :now, m.deliveredAt = COALESCE(m.deliveredAt, :now) WHERE (((m.senderId = :otherId AND m.recipientId = :readerId)) OR m.conversationKey = :key) AND (m.deliveryStatus != 'SEEN' OR m.deliveryStatus IS NULL)")
+    int markDirectMessagesSeen(@Param("key") String key, @Param("otherId") Long otherId, @Param("readerId") Long readerId, @Param("now") java.time.LocalDateTime now);
+
     @Query("SELECT COUNT(m) FROM ChatMessage m WHERE m.bookingId = :bookingId AND m.recipientId = :userId AND (m.deliveryStatus != 'SEEN' OR m.deliveryStatus IS NULL)")
     int countUnreadByBookingId(@Param("bookingId") Long bookingId, @Param("userId") Long userId);
 }

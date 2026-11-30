@@ -105,6 +105,7 @@ public class SecurityConfig {
                         // 4. Public discovery, master metadata, and Swagger documentation
                         .requestMatchers(
                                 "/api/public/**",
+                                "/api/marketing/**",
                                 "/api/profile/public/**",
                                 "/api/profile/access-request/**",
                                 "/api/professional/castings/public",

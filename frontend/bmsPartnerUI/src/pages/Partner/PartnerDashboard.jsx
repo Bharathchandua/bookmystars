@@ -47,6 +47,7 @@ import { getMyConversations } from "../../features/bms/api/messages/chatApi";
 import { showSuccess, showError, confirmDelete } from "../../shared/utils/alert";
 import PartnerProfile from "./PartnerProfile";
 import PartnerTalentSearch from "./PartnerTalentSearch";
+import PartnerMarketing from "./PartnerMarketing";
 import Messages from "../Messages/Messages";
 import ClientBookingRequests from "../Client/ClientBookingRequests";
 import PartnerPostRequirementModal from "./PartnerPostRequirementModal";
@@ -604,6 +605,7 @@ export default function PartnerDashboard() {
                 icon: MessageSquare,
                 count: activeNav === "MESSAGES" ? null : (unreadMessageCount > 0 ? unreadMessageCount : null)
               },
+              { id: "MARKETING", label: "Marketing", icon: Megaphone, count: null },
               {
                 id: "AUDITIONS",
                 label: "Auditions & Requirements",
@@ -1353,6 +1355,11 @@ export default function PartnerDashboard() {
             <div className="w-full h-full flex-1 flex flex-col overflow-hidden">
               <Messages />
             </div>
+          )}
+
+          {/* TAB: MARKETING OPPORTUNITIES & BROADCASTS */}
+          {activeNav === "MARKETING" && (
+            <PartnerMarketing onOpenMessages={() => setActiveNav("MESSAGES")} />
           )}
 
           {/* ─────────────────────────────────────────────────────────── */}

@@ -34,6 +34,15 @@ public class ChatController {
         return ResponseEntity.ok(chatService.getMessagesForThread(threadKey));
     }
 
+    @PutMapping("/thread/{threadKey}/read")
+    public ResponseEntity<Map<String, Object>> markThreadAsRead(
+            @PathVariable String threadKey,
+            Authentication authentication
+    ) {
+        String email = authentication != null ? authentication.getName() : null;
+        return ResponseEntity.ok(chatService.markThreadMessagesAsSeen(threadKey, email));
+    }
+
     @PostMapping("/thread/{threadKey}/messages")
     public ResponseEntity<ChatMessageDTO> sendThreadMessage(
             @PathVariable String threadKey,

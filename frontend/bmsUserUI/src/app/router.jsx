@@ -21,6 +21,7 @@ import PublicProfile from "../pages/Profile/PublicProfile.jsx";
 import MyMedia from "../pages/MyMedia/MyMedia.jsx";
 import Auditions from "../pages/Auditions/Auditions.jsx";
 import Opportunities from "../pages/Opportunities/Opportunities.jsx";
+import Marketing from "../pages/Marketing/Marketing.jsx";
 import Bookings from "../pages/Bookings/Bookings.jsx";
 import Calendar from "../pages/Calendar/Calendar.jsx";
 import Messages from "../pages/Messages/Messages.jsx";
@@ -35,6 +36,7 @@ import Promotion from "../components/Services/Promotion/Promotion.jsx";
 import PostProduction from "../components/Services/PostProduction/PostProduction.jsx";
 import DigitalMarketing from "../components/Services/DigitalMarketing/DigitalMarketing.jsx";
 import Media from "../components/Media/Media.jsx";
+import Magazines from "../components/Media/Magazines.jsx";
 
 function HomePage() {
   const { hash } = useLocation();
@@ -166,6 +168,7 @@ export default function UserRouter() {
         <Route path="/my-media" element={<TalentRoute><MyMedia /></TalentRoute>} />
         <Route path="/auditions" element={<TalentRoute><Auditions /></TalentRoute>} />
         <Route path="/opportunities" element={<TalentRoute><Opportunities /></TalentRoute>} />
+        <Route path="/marketing" element={<ProtectedRoute><Marketing /></ProtectedRoute>} />
         <Route path="/bookings" element={<TalentRoute><Bookings /></TalentRoute>} />
         <Route path="/calendar" element={<TalentRoute><Calendar /></TalentRoute>} />
         <Route path="/messages" element={<ProtectedRoute><Messages /></ProtectedRoute>} />
@@ -185,6 +188,8 @@ export default function UserRouter() {
         <Route path="/services/post-production" element={<PostProduction />} />
         <Route path="/services/digital-marketing" element={<DigitalMarketing />} />
         <Route path="/media" element={<Media />} />
+        <Route path="/media/tv-channel" element={<Media />} />
+        <Route path="/media/magazines" element={<Magazines />} />
 
         {/* Dedicated Client & Partner Portals & Workspace Dashboards */}
         {/* Dedicated External Client & Partner Portals */}

@@ -121,26 +121,20 @@ export default function Media() {
 
           {/* ── Left copy ── */}
           <div className="mp-hero-left">
-            <p className="mp-hero-badge">BOOKMYSTARS TV CHANNEL &amp; MAGAZINES</p>
+            <p className="mp-hero-badge">BOOKMYSTARS TV CHANNEL</p>
             <h1 className="mp-hero-title">
               Where Stories,<br />
               <span>Talent &amp; Trends</span><br />
               Take Center Stage.
             </h1>
             <p className="mp-hero-desc">
-              Discover exclusive content across Film Promotions, Dance,
-              Fashion, Makeover, Astrology, Arts, Events, Business,
-              Media &amp; Entertainment and more.
+              Discover exclusive shows, broadcasts, film promotions, dance,
+              fashion, makeover, astrology, arts, events, business,
+              media &amp; entertainment programming and more.
             </p>
             <div className="mp-hero-buttons">
               <Button className="mp-btn-primary">
                 <Play size={13} fill="#fff" color="#fff" /> Watch TV Channel
-              </Button>
-              <Button className="mp-btn-outline">
-                <BookOpen size={13} /> Read Magazine
-              </Button>
-              <Button className="mp-btn-outline">
-                <Star size={13} /> Get Featured
               </Button>
             </div>
           </div>
@@ -214,7 +208,7 @@ export default function Media() {
       <section style={{background:"#fff"}}>
         <div className="mp-why">
           <div className="mp-section-header">
-            <h2>WHY CHOOSE BOOKMYSTARS TV &amp; MAGAZINES?</h2>
+            <h2>WHY CHOOSE BOOKMYSTARS TV CHANNEL?</h2>
           </div>
           <div className="mp-why-grid">
             {whyItems.map((w,i)=>(
@@ -242,7 +236,7 @@ export default function Media() {
             <h2 className="mp-cta-title">Ready to Share Your Story?</h2>
             <p className="mp-cta-desc">
               Feature your talent, brand, film, event, artwork, fashion collection,<br/>
-              business or success story on BookMyStars TV Channel &amp; Magazines.
+              business or success story on BookMyStars TV Channel.
             </p>
             <div className="mp-cta-buttons">
               <Button className="mp-cta-btn-white">Get Featured Today <ArrowRight size={14}/></Button>

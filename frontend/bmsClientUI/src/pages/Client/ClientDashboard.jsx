@@ -48,6 +48,7 @@ import ClientProfile from "./ClientProfile";
 import ClientTalentSearch from "./ClientTalentSearch";
 import Messages from "../Messages/Messages";
 import ClientBookingRequests from "./ClientBookingRequests";
+import ClientMarketing from "./ClientMarketing";
 import ClientPostRequirementModal from "./ClientPostRequirementModal";
 import ShowcaseWorksView from "./components/ShowcaseWorksView";
 import ApplicantReviewModal from "../common/ApplicantReviewModal";
@@ -600,6 +601,7 @@ export default function ClientDashboard() {
                 icon: MessageSquare,
                 count: activeNav === "MESSAGES" ? null : (unreadMessageCount > 0 ? unreadMessageCount : null)
               },
+              { id: "MARKETING", label: "Marketing", icon: Megaphone, count: null },
               {
                 id: "BRIEFS",
                 label: "Shoot Briefs & Ad Posts",
@@ -1637,6 +1639,11 @@ export default function ClientDashboard() {
             <div className="w-full h-full flex-1 flex flex-col overflow-hidden">
               <Messages />
             </div>
+          )}
+
+          {/* TAB: MARKETING OPPORTUNITIES & BROADCASTS */}
+          {activeNav === "MARKETING" && (
+            <ClientMarketing onOpenMessages={() => setActiveNav("MESSAGES")} />
           )}
 
           {/* ─────────────────────────────────────────────────────────── */}
