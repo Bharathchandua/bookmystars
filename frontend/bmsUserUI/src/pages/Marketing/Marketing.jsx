@@ -16,7 +16,8 @@ import {
   Send,
   ArrowRight,
   RefreshCw,
-  Heart
+  Heart,
+  Briefcase
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getStoredUser } from "../../features/bms/api/auth/authApi";
@@ -26,14 +27,11 @@ import {
   getMyInterestedCampaignIds
 } from "../../features/bms/api/marketing/marketingApi";
 import { showSuccess, showError } from "../../shared/utils/alert";
+import chairImg from "../../assets/opp-hero-chair.png";
 
 export default function Marketing() {
   const navigate = useNavigate();
   const currentUser = useMemo(() => getStoredUser(), []);
-
-  // Determine user craft / role
-  const userRole = (currentUser?.accountType || "TALENT").toUpperCase();
-  const userCraft = currentUser?.primaryProfession || currentUser?.craft || currentUser?.profession || "Anchor / Emcee / Host";
 
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -42,35 +40,46 @@ export default function Marketing() {
   const [interestedIds, setInterestedIds] = useState(new Set());
   const [submittingInterestId, setSubmittingInterestId] = useState(null);
 
-  // Option C Contact Modal State
+  // Option C Contact Modal state
   const [contactModalOpen, setContactModalOpen] = useState(false);
   const [activeCampaign, setActiveCampaign] = useState(null);
 
+  const userCraft = currentUser?.craftCategory || currentUser?.craft || currentUser?.profession || "";
+
   useEffect(() => {
     loadFeed();
-  }, [userRole, userCraft]);
+  }, []);
 
   const loadFeed = async () => {
     setLoading(true);
     try {
       const data = await getMarketingFeed({
-        role: userRole,
-        craft: "", // retrieve all role-relevant broadcasts, filter by craft in UI or backend
+        role: "TALENT",
+        craft: userCraft,
         userId: currentUser?.id,
         email: currentUser?.email
       });
       setCampaigns(data);
 
-      // Track campaigns the user already registered interest in
+      // Populate already interested IDs
       const interested = new Set();
       data.forEach(c => {
         if (c.isInterestedByCurrentUser) {
           interested.add(c.id);
         }
       });
+
+      // Also query by stored IDs
+      try {
+        const storedIds = await getMyInterestedCampaignIds(currentUser?.id, currentUser?.email);
+        storedIds.forEach(id => interested.add(id));
+      } catch (e) {
+        // non-fatal
+      }
+
       setInterestedIds(interested);
     } catch (err) {
-      console.error(err);
+      console.error("Failed to load marketing feed:", err);
     } finally {
       setLoading(false);
     }
@@ -84,40 +93,35 @@ export default function Marketing() {
       await expressMarketingInterest({
         campaignId: campaign.id,
         userId: currentUser?.id,
-        userName: currentUser?.fullName || currentUser?.name || "Talent Member",
+        userName: currentUser?.fullName || currentUser?.name || "Verified Talent",
         userEmail: currentUser?.email || "",
         userPhone: currentUser?.phone || currentUser?.mobile || "",
-        userRole: userRole,
-        userCraft: userCraft,
-        message: `Interested in opportunity: ${campaign.title}`
+        userRole: "TALENT",
+        userCraft: userCraft || "Artist",
+        message: `Talent expressed direct interest in: ${campaign.title}`
       });
 
       setInterestedIds(prev => new Set(prev).add(campaign.id));
-      showSuccess("Your interest has been registered! The organizer has received your details.");
+      showSuccess("Interest Registered!", "The casting coordinator will review your profile and reach out shortly.");
     } catch (err) {
-      showError(err.message || "Failed to submit interest");
+      showError(err.message || "Failed to register interest");
     } finally {
       setSubmittingInterestId(null);
     }
   };
 
-  const handleOpenContact = (campaign) => {
+  const handleOpenContactModal = (campaign) => {
     setActiveCampaign(campaign);
     setContactModalOpen(true);
   };
 
-  const handleChatNow = (campaign) => {
+  const handleDirectChat = () => {
     setContactModalOpen(false);
-    navigate("/messages", {
-      state: {
-        adminRecipient: true,
-        initialMessage: `Hi BookMyStars Team, I am interested in the marketing opportunity: "${campaign.title}". Could you please share more details?`
-      }
-    });
+    navigate("/messages");
   };
 
-  // Extract all distinct craft tags from campaigns for filter pills
-  const availableCrafts = useMemo(() => {
+  // Distinct crafts for filter
+  const craftOptions = useMemo(() => {
     const set = new Set();
     campaigns.forEach(c => {
       if (c.targetCraft && c.targetCraft !== "ALL") {
@@ -130,13 +134,11 @@ export default function Marketing() {
   // Filter campaigns
   const filteredCampaigns = useMemo(() => {
     return campaigns.filter(c => {
-      // Craft Match: Either targetCraft is ALL or matches selected filter (or matches user's craft)
       let matchesCraft = true;
       if (selectedCraftFilter !== "ALL") {
         matchesCraft = c.targetCraft === "ALL" || c.targetCraft?.toLowerCase().includes(selectedCraftFilter.toLowerCase());
       }
 
-      // Search match
       const matchesSearch = !searchTerm.trim() ||
         c.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         c.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -148,30 +150,41 @@ export default function Marketing() {
 
   return (
     <AppLayout>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fadeIn">
-        {/* 1. Header Banner */}
-        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-slate-900 via-purple-950 to-slate-900 border border-purple-500/20 p-8 sm:p-10 shadow-2xl text-white">
-          <div className="absolute -top-16 -right-16 w-80 h-80 bg-pink-500/20 rounded-full blur-3xl pointer-events-none" />
-          <div className="relative z-10 max-w-3xl space-y-3">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-pink-500/20 border border-pink-500/30 text-pink-300 text-xs font-bold uppercase tracking-wider">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8 animate-fadeIn pb-16">
+        
+        {/* 1. Signature BookMyStars Hero Banner (Matching Project Theme) */}
+        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-pink-50/60 via-white to-pink-50/40 border border-pink-100 shadow-sm p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="relative z-10 max-w-2xl space-y-3">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#fff1f8] border border-[#fbcfe8] text-[#ee008f] text-xs font-bold uppercase tracking-wider shadow-sm">
               <Megaphone size={14} className="animate-pulse" /> Targeted Community Opportunities
             </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-              Marketing & Featured Opportunities
+            
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight leading-tight">
+              Find. Connect. <span className="text-[#ee008f]">Direct Opportunities.</span>
             </h1>
-            <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-              Explore targeted casting notices, commercial opportunities, and platform broadcasts. 
+            
+            <p className="text-slate-600 text-sm sm:text-base leading-relaxed max-w-xl">
+              Explore curated casting calls, platform campaigns, and commercial notices verified by BookMyStars administrators.
               {userCraft && (
-                <span className="block mt-1 text-pink-300 font-semibold">
-                  Personalized for your craft: <span className="underline underline-offset-4 decoration-pink-400">{userCraft}</span>
+                <span className="block mt-2 font-medium text-slate-700">
+                  Targeted for your craft: <span className="text-[#ee008f] font-bold bg-[#fff1f8] px-2 py-0.5 rounded-md border border-[#fbcfe8] ml-1">{userCraft}</span>
                 </span>
               )}
             </p>
           </div>
+
+          {/* Chair Image (BookMyStars signature visual element) */}
+          <div className="hidden md:flex flex-shrink-0 items-center justify-center pr-4">
+            <img 
+              src={chairImg} 
+              alt="BookMyStars Director's Chair" 
+              className="w-48 lg:w-56 object-contain drop-shadow-md select-none pointer-events-none"
+            />
+          </div>
         </div>
 
         {/* 2. Controls & Filter Bar */}
-        <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 flex flex-col md:flex-row items-center justify-between gap-4">
           {/* Search Input */}
           <div className="relative w-full md:w-96">
             <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -180,174 +193,189 @@ export default function Marketing() {
               placeholder="Search opportunities, crafts, roles..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#ee008f] focus:ring-1 focus:ring-[#ee008f] transition"
             />
           </div>
 
-          {/* Craft Filter Pills */}
-          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          {/* Filter by Craft Buttons / Dropdown */}
+          <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 whitespace-nowrap mr-1">
+              <Filter size={14} className="text-[#ee008f]" /> Craft:
+            </div>
+
             <button
               onClick={() => setSelectedCraftFilter("ALL")}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap shadow-sm ${
                 selectedCraftFilter === "ALL"
-                  ? "bg-pink-600 text-white shadow-md shadow-pink-600/20"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  ? "bg-[#ee008f] text-white"
+                  : "bg-white text-slate-700 border border-slate-200 hover:border-pink-300 hover:bg-pink-50/30"
               }`}
             >
-              All Opportunities
+              All Crafts
             </button>
 
             {userCraft && (
               <button
                 onClick={() => setSelectedCraftFilter(userCraft)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap shadow-sm ${
                   selectedCraftFilter === userCraft
-                    ? "bg-pink-600 text-white shadow-md shadow-pink-600/20"
-                    : "bg-pink-50 text-pink-700 hover:bg-pink-100 border border-pink-200"
+                    ? "bg-[#ee008f] text-white"
+                    : "bg-[#fff1f8] text-[#ee008f] border border-[#fbcfe8] hover:bg-[#fce7f3]"
                 }`}
               >
-                <Sparkles size={13} /> {userCraft}
+                ★ My Craft ({userCraft})
               </button>
             )}
 
-            {availableCrafts.filter(c => c !== userCraft).map(craft => (
-              <button
-                key={craft}
-                onClick={() => setSelectedCraftFilter(craft)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-                  selectedCraftFilter === craft
-                    ? "bg-purple-600 text-white shadow-md"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
-              >
-                {craft}
-              </button>
-            ))}
+            {craftOptions.map(c => {
+              if (c === userCraft) return null;
+              return (
+                <button
+                  key={c}
+                  onClick={() => setSelectedCraftFilter(c)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap shadow-sm ${
+                    selectedCraftFilter === c
+                      ? "bg-[#ee008f] text-white"
+                      : "bg-white text-slate-700 border border-slate-200 hover:border-pink-300 hover:bg-pink-50/30"
+                  }`}
+                >
+                  {c}
+                </button>
+              );
+            })}
 
             <button
               onClick={loadFeed}
               title="Refresh Opportunities"
-              className="p-2.5 rounded-xl bg-slate-100 text-slate-600 hover:text-pink-600 transition ml-auto"
+              className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition ml-auto flex-shrink-0"
             >
-              <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+              <RefreshCw size={15} className={loading ? "animate-spin text-[#ee008f]" : ""} />
             </button>
           </div>
         </div>
 
-        {/* 3. Opportunities Feed */}
+        {/* 3. Opportunities Grid */}
         {loading ? (
-          <div className="py-24 text-center">
-            <RefreshCw size={36} className="animate-spin text-pink-600 mx-auto mb-3" />
-            <p className="text-slate-500 text-sm font-medium">Fetching targeted opportunities...</p>
+          <div className="py-20 flex flex-col items-center justify-center space-y-3">
+            <RefreshCw size={36} className="text-[#ee008f] animate-spin" />
+            <p className="text-slate-500 font-medium text-sm">Loading verified opportunities...</p>
           </div>
         ) : filteredCampaigns.length === 0 ? (
-          <div className="bg-white rounded-3xl p-16 text-center border border-dashed border-slate-200">
-            <Megaphone size={48} className="text-slate-300 mx-auto mb-4" />
-            <h3 className="text-lg font-bold text-slate-900">No Opportunities Right Now</h3>
-            <p className="text-slate-500 text-sm mt-1 max-w-md mx-auto">
-              There are currently no active marketing campaigns matching your craft. Check back soon or switch filters to view all opportunities.
+          <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 shadow-sm max-w-lg mx-auto space-y-4">
+            <div className="w-16 h-16 rounded-2xl bg-[#fff1f8] border border-[#fbcfe8] text-[#ee008f] mx-auto flex items-center justify-center shadow-inner">
+              <Megaphone size={28} />
+            </div>
+            <h3 className="text-xl font-bold text-slate-900">No Opportunities Active Yet</h3>
+            <p className="text-slate-500 text-sm leading-relaxed">
+              There are currently no active announcements matching your craft or search criteria. New broadcasts will appear here automatically.
             </p>
-            {selectedCraftFilter !== "ALL" && (
-              <button
-                onClick={() => setSelectedCraftFilter("ALL")}
-                className="mt-5 px-5 py-2.5 rounded-xl bg-pink-600 text-white text-xs font-bold hover:bg-pink-500 transition"
-              >
-                View All Opportunities
-              </button>
-            )}
+            <button
+              onClick={() => { setSearchTerm(""); setSelectedCraftFilter("ALL"); }}
+              className="px-5 py-2.5 rounded-xl bg-[#ee008f] text-white text-sm font-bold shadow-md hover:bg-[#d80081] transition"
+            >
+              Reset Filters
+            </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredCampaigns.map(c => {
-              const isInterested = interestedIds.has(c.id);
-              const isSubmitting = submittingInterestId === c.id;
+            {filteredCampaigns.map((campaign) => {
+              const isInterested = interestedIds.has(campaign.id);
+              const isSubmitting = submittingInterestId === campaign.id;
 
               return (
                 <div
-                  key={c.id}
-                  className="bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col justify-between group"
+                  key={campaign.id}
+                  className="bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-xl hover:border-pink-300 transition-all duration-300 flex flex-col justify-between group"
                 >
-                  <div>
-                    {/* Poster Banner */}
-                    <div className="relative h-48 bg-slate-900 overflow-hidden">
-                      {c.bannerUrl ? (
-                        <img
-                          src={c.bannerUrl}
-                          alt={c.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                          onError={(e) => { e.target.style.display = 'none'; }}
-                        />
-                      ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-purple-900 to-pink-900 text-white p-6 text-center">
-                          <Megaphone size={36} className="text-pink-300 mb-2 opacity-90" />
-                          <span className="text-xs font-extrabold tracking-wider uppercase text-pink-200">
-                            BookMyStars Opportunity
-                          </span>
-                        </div>
-                      )}
+                  {/* Banner Image or Stylized Light Header */}
+                  {campaign.bannerUrl ? (
+                    <div className="relative h-48 w-full overflow-hidden bg-slate-100">
+                      <img
+                        src={campaign.bannerUrl}
+                        alt={campaign.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                      <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-md px-3 py-1 rounded-full text-xs font-black text-[#ee008f] border border-pink-200 shadow-sm">
+                        {campaign.targetCraft === "ALL" ? "All Crafts" : campaign.targetCraft}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="h-28 bg-gradient-to-br from-[#fff1f8] via-[#fdf2f8] to-[#fce7f3] p-5 flex items-start justify-between border-b border-pink-100/70">
+                      <div className="w-10 h-10 rounded-2xl bg-white text-[#ee008f] shadow-sm flex items-center justify-center border border-pink-200">
+                        <Megaphone size={18} />
+                      </div>
+                      <span className="bg-white text-[#ee008f] border border-[#fbcfe8] font-bold text-xs px-3 py-1 rounded-full shadow-sm">
+                        {campaign.targetCraft === "ALL" ? "All Crafts" : campaign.targetCraft}
+                      </span>
+                    </div>
+                  )}
 
-                      {/* Craft Tag Badge */}
-                      <div className="absolute bottom-3 left-3 flex flex-wrap gap-1.5">
-                        <span className="px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-slate-900/80 backdrop-blur-md text-pink-400 border border-pink-500/30 shadow-md">
-                          {c.targetCraft && c.targetCraft !== "ALL" ? c.targetCraft : "All Talents"}
+                  {/* Body Content */}
+                  <div className="p-6 space-y-4 flex-1 flex flex-col justify-between">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#ee008f] bg-[#fff1f8] px-2.5 py-0.5 rounded-md border border-[#fbcfe8]">
+                          {campaign.targetRole || "TALENT"}
                         </span>
+                        {campaign.targetCraft && campaign.targetCraft !== "ALL" && (
+                          <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+                            {campaign.targetCraft}
+                          </span>
+                        )}
                       </div>
 
-                      {/* Interested Count Badge */}
-                      {c.interestedCount > 0 && (
-                        <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-900/70 backdrop-blur-md text-slate-200 border border-white/10 flex items-center gap-1 shadow-md">
-                          <Heart size={12} className="text-pink-400 fill-pink-400" />
-                          <span>{c.interestedCount}</span>
-                        </div>
-                      )}
+                      <h2 className="text-lg sm:text-xl font-bold text-slate-900 group-hover:text-[#ee008f] transition-colors line-clamp-2">
+                        {campaign.title}
+                      </h2>
+
+                      <p className="text-slate-600 text-xs sm:text-sm leading-relaxed line-clamp-3">
+                        {campaign.description}
+                      </p>
                     </div>
 
-                    {/* Content */}
-                    <div className="p-6 space-y-3">
-                      <div className="flex items-center gap-2 text-slate-400 text-xs">
-                        <Calendar size={13} />
-                        <span>{c.createdAt ? new Date(c.createdAt).toLocaleDateString() : "Active Now"}</span>
+                    {/* Social/Audience Proof Stats */}
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 font-medium">
+                      <div className="flex items-center gap-1.5">
+                        <Users size={14} className="text-[#ee008f]" />
+                        <span>{campaign.interestedCount || 0} Talents Interested</span>
                       </div>
-
-                      <h3 className="font-extrabold text-slate-900 text-lg leading-snug line-clamp-2">
-                        {c.title}
-                      </h3>
-
-                      <p className="text-slate-600 text-xs leading-relaxed line-clamp-4">
-                        {c.description}
-                      </p>
+                      <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md font-semibold text-[11px]">
+                        Verified Notice
+                      </span>
                     </div>
                   </div>
 
-                  {/* Card Footer Actions (Option C: Interested + Contact Us) */}
-                  <div className="p-5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3">
-                    {/* "I'm Interested" Button */}
+                  {/* Action Buttons (Strictly Option C) */}
+                  <div className="p-5 bg-slate-50/70 border-t border-slate-100 grid grid-cols-2 gap-3">
+                    {/* Primary Button: I'm Interested */}
                     <button
-                      onClick={() => handleInterest(c)}
+                      onClick={() => handleInterest(campaign)}
                       disabled={isInterested || isSubmitting}
-                      className={`flex-1 py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm ${
+                      className={`w-full py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition shadow-sm ${
                         isInterested
-                          ? "bg-emerald-500 text-white cursor-default"
-                          : "bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white shadow-pink-600/20 hover:scale-[1.02] active:scale-[0.98]"
+                          ? "bg-emerald-600 text-white cursor-default shadow-none"
+                          : "bg-[#ee008f] hover:bg-[#d80081] text-white hover:shadow-pink-500/25 active:scale-[0.98]"
                       }`}
                     >
-                      {isInterested ? (
+                      {isSubmitting ? (
+                        <RefreshCw size={14} className="animate-spin" />
+                      ) : isInterested ? (
                         <>
-                          <CheckCircle2 size={15} /> Interested
+                          <CheckCircle2 size={15} /> Registered
                         </>
-                      ) : isSubmitting ? (
-                        <RefreshCw size={15} className="animate-spin" />
                       ) : (
-                        c.ctaTitle || "I'm Interested"
+                        <>
+                          <Heart size={14} className="fill-current" /> {campaign.ctaTitle || "I'm Interested"}
+                        </>
                       )}
                     </button>
 
-                    {/* "Contact Us" Button */}
+                    {/* Secondary Button: Contact Us (Option C: Shows Phone, Email, WhatsApp & Direct Chat) */}
                     <button
-                      onClick={() => handleOpenContact(c)}
-                      className="py-2.5 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-xs"
+                      onClick={() => handleOpenContactModal(campaign)}
+                      className="w-full py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-[#fff1f8] border border-slate-200 hover:border-[#fbcfe8] text-slate-700 hover:text-[#ee008f] transition flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98]"
                     >
-                      <Phone size={13} className="text-pink-600" /> Contact Us
+                      <MessageCircle size={14} className="text-[#ee008f]" /> Contact Us
                     </button>
                   </div>
                 </div>
@@ -356,116 +384,126 @@ export default function Marketing() {
           </div>
         )}
 
-        {/* 4. OPTION C CONTACT US MODAL */}
+        {/* 4. Option C Contact Us Popup Modal (Clean White Theme) */}
         {contactModalOpen && activeCampaign && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-            <div className="bg-white rounded-3xl border border-slate-100 w-full max-w-lg shadow-2xl overflow-hidden animate-scaleIn">
-              {/* Header */}
-              <div className="bg-gradient-to-r from-slate-900 to-purple-950 p-6 text-white relative">
-                <button
-                  onClick={() => setContactModalOpen(false)}
-                  className="absolute top-4 right-4 p-1 rounded-full bg-white/10 hover:bg-white/20 text-white transition"
-                >
-                  <X size={18} />
-                </button>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pink-500/20 border border-pink-500/30 text-pink-300 text-xs font-bold uppercase mb-2">
-                  <Megaphone size={12} /> Contact Organizer
+          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
+            <div className="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-6 relative animate-scaleUp">
+              {/* Close Button */}
+              <button
+                onClick={() => setContactModalOpen(false)}
+                className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 p-2 rounded-full hover:bg-slate-100 transition"
+              >
+                <X size={18} />
+              </button>
+
+              {/* Modal Header */}
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-[#fff1f8] border border-[#fbcfe8] text-[#ee008f] flex items-center justify-center shadow-inner flex-shrink-0">
+                  <Megaphone size={22} />
                 </div>
-                <h3 className="text-lg font-extrabold leading-snug">
-                  {activeCampaign.title}
-                </h3>
-              </div>
-
-              {/* Body Details */}
-              <div className="p-6 space-y-5">
-                <p className="text-slate-600 text-xs leading-relaxed">
-                  Get directly in touch with the BookMyStars casting directors and organizers regarding this opportunity:
-                </p>
-
-                {/* Direct Contacts List */}
-                <div className="space-y-3">
-                  {/* Phone */}
-                  <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center font-bold">
-                        <Phone size={18} />
-                      </div>
-                      <div>
-                        <div className="text-[11px] font-bold text-slate-400 uppercase">Phone Call</div>
-                        <div className="text-sm font-extrabold text-slate-900">
-                          {activeCampaign.contactPhone || "+91 98860 12345"}
-                        </div>
-                      </div>
-                    </div>
-                    <a
-                      href={`tel:${activeCampaign.contactPhone || "+919886012345"}`}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500 transition shadow-sm"
-                    >
-                      Call
-                    </a>
-                  </div>
-
-                  {/* WhatsApp */}
-                  <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-green-100 text-green-600 flex items-center justify-center font-bold">
-                        <MessageCircle size={18} />
-                      </div>
-                      <div>
-                        <div className="text-[11px] font-bold text-slate-400 uppercase">WhatsApp Chat</div>
-                        <div className="text-sm font-extrabold text-slate-900">
-                          {activeCampaign.contactWhatsapp || activeCampaign.contactPhone || "+91 98860 12345"}
-                        </div>
-                      </div>
-                    </div>
-                    <a
-                      href={`https://wa.me/${(activeCampaign.contactWhatsapp || activeCampaign.contactPhone || "919886012345").replace(/[^0-9]/g, "")}?text=${encodeURIComponent(`Hi, I am inquiring about: ${activeCampaign.title}`)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="px-3 py-1.5 rounded-lg bg-green-600 text-white text-xs font-bold hover:bg-green-500 transition shadow-sm"
-                    >
-                      Chat
-                    </a>
-                  </div>
-
-                  {/* Email */}
-                  <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-pink-100 text-pink-600 flex items-center justify-center font-bold">
-                        <Mail size={18} />
-                      </div>
-                      <div>
-                        <div className="text-[11px] font-bold text-slate-400 uppercase">Email Support</div>
-                        <div className="text-sm font-extrabold text-slate-900 truncate max-w-[200px]">
-                          {activeCampaign.contactEmail || "casting@bookmystars.com"}
-                        </div>
-                      </div>
-                    </div>
-                    <a
-                      href={`mailto:${activeCampaign.contactEmail || "casting@bookmystars.com"}?subject=${encodeURIComponent(`Inquiry: ${activeCampaign.title}`)}`}
-                      className="px-3 py-1.5 rounded-lg bg-pink-600 text-white text-xs font-bold hover:bg-pink-500 transition shadow-sm"
-                    >
-                      Email
-                    </a>
-                  </div>
-                </div>
-
-                {/* Option C: Direct In-App Chat Now Button */}
-                <div className="pt-2">
-                  <button
-                    onClick={() => handleChatNow(activeCampaign)}
-                    className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-pink-600/30"
-                  >
-                    <Send size={16} /> Open Direct In-App Chat
-                  </button>
-                  <p className="text-center text-[11px] text-slate-400 mt-2">
-                    Takes you to your Messages tab to chat directly with BookMyStars administrators.
+                <div>
+                  <h3 className="text-xl font-black text-slate-900 leading-tight">
+                    Contact Casting Desk
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5 line-clamp-1 font-medium">
+                    Opportunity: {activeCampaign.title}
                   </p>
                 </div>
+              </div>
+
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Connect directly with the BookMyStars team or opportunity coordinator using any preferred communication channel below:
+              </p>
+
+              {/* Communication Channels */}
+              <div className="space-y-2.5">
+                {/* 1. Direct Platform Chat */}
+                <button
+                  onClick={handleDirectChat}
+                  className="w-full p-3.5 rounded-2xl bg-[#ee008f] hover:bg-[#d80081] text-white flex items-center justify-between font-bold text-xs sm:text-sm shadow-md hover:shadow-pink-500/25 active:scale-[0.98] transition"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center">
+                      <MessageCircle size={16} />
+                    </div>
+                    <span>Message Directly on Platform</span>
+                  </div>
+                  <ArrowRight size={15} />
+                </button>
+
+                {/* 2. WhatsApp Direct */}
+                {activeCampaign.contactWhatsapp && (
+                  <a
+                    href={`https://wa.me/${activeCampaign.contactWhatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(`Hi BookMyStars, I am interested in opportunity: "${activeCampaign.title}"`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full p-3.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100/70 border border-emerald-200 text-emerald-900 flex items-center justify-between font-semibold text-xs sm:text-sm active:scale-[0.98] transition group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-white text-emerald-600 shadow-sm flex items-center justify-center border border-emerald-200">
+                        <Send size={15} />
+                      </div>
+                      <div className="text-left">
+                        <div className="text-[11px] text-emerald-700 font-bold uppercase tracking-wider">WhatsApp</div>
+                        <div className="text-xs font-bold text-slate-900">{activeCampaign.contactWhatsapp}</div>
+                      </div>
+                    </div>
+                    <ExternalLink size={14} className="text-emerald-600 opacity-60 group-hover:opacity-100" />
+                  </a>
+                )}
+
+                {/* 3. Official Email */}
+                {activeCampaign.contactEmail && (
+                  <a
+                    href={`mailto:${activeCampaign.contactEmail}?subject=${encodeURIComponent(`Interested in Opportunity: ${activeCampaign.title}`)}&body=${encodeURIComponent(`Hello BookMyStars Team,\n\nI am registered as ${userCraft || "Talent"} on BookMyStars and would like more details about "${activeCampaign.title}".\n\nName: ${currentUser?.fullName || currentUser?.name || ""}\nPhone: ${currentUser?.phone || ""}`)}`}
+                    className="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-[#fff1f8] border border-slate-200 hover:border-[#fbcfe8] text-slate-800 flex items-center justify-between font-semibold text-xs sm:text-sm active:scale-[0.98] transition group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-white text-[#ee008f] shadow-sm flex items-center justify-center border border-slate-200">
+                        <Mail size={15} />
+                      </div>
+                      <div className="text-left">
+                        <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">Email Inquiry</div>
+                        <div className="text-xs font-bold text-slate-900">{activeCampaign.contactEmail}</div>
+                      </div>
+                    </div>
+                    <ExternalLink size={14} className="text-slate-400 group-hover:text-[#ee008f]" />
+                  </a>
+                )}
+
+                {/* 4. Phone Hotline */}
+                {activeCampaign.contactPhone && (
+                  <a
+                    href={`tel:${activeCampaign.contactPhone}`}
+                    className="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-[#fff1f8] border border-slate-200 hover:border-[#fbcfe8] text-slate-800 flex items-center justify-between font-semibold text-xs sm:text-sm active:scale-[0.98] transition group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-white text-[#ee008f] shadow-sm flex items-center justify-center border border-slate-200">
+                        <Phone size={15} />
+                      </div>
+                      <div className="text-left">
+                        <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">Phone Hotline</div>
+                        <div className="text-xs font-bold text-slate-900">{activeCampaign.contactPhone}</div>
+                      </div>
+                    </div>
+                    <ExternalLink size={14} className="text-slate-400 group-hover:text-[#ee008f]" />
+                  </a>
+                )}
+              </div>
+
+              {/* Footer Note */}
+              <div className="text-center pt-2">
+                <button
+                  onClick={() => setContactModalOpen(false)}
+                  className="text-xs font-bold text-slate-500 hover:text-slate-800"
+                >
+                  Close Window
+                </button>
               </div>
             </div>
           </div>
         )}
+
       </div>
     </AppLayout>
   );
