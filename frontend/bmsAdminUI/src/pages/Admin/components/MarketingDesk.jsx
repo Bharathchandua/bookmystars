@@ -852,7 +852,7 @@ export default function MarketingDesk() {
                       {leads.map((l, idx) => (
                         <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
                           <td className="py-3 px-4">
-                            <div className="font-bold text-slate-900 dark:text-white">{l.userName || "Registered User"}</div>
+                            <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">{l.userName || "Registered User"}</div>
                             <div className="text-[11px] text-slate-400">ID: #{l.userId || "N/A"}</div>
                           </td>
                           <td className="py-3 px-4">
