@@ -26,20 +26,33 @@ const isYouTubeOrVimeo = (url) => {
 const getEmbedUrl = (url) => {
   if (!url) return "";
   try {
-    if (url.includes("youtube.com/watch")) {
-      const v = new URL(url).searchParams.get("v");
-      return `https://www.youtube.com/embed/${v}`;
+    const parsed = new URL(url.startsWith("http") ? url : `https://${url}`);
+    const host = parsed.hostname.toLowerCase();
+    if (host.includes("youtube.com")) {
+      if (parsed.pathname === "/watch") {
+        const v = parsed.searchParams.get("v");
+        return v ? `https://www.youtube.com/embed/${v}` : "";
+      }
+      if (parsed.pathname.startsWith("/shorts/")) {
+        const id = parsed.pathname.split("/shorts/")[1]?.split("/")[0];
+        return id ? `https://www.youtube.com/embed/${id}` : "";
+      }
+      if (parsed.pathname.startsWith("/embed/")) {
+        const id = parsed.pathname.split("/embed/")[1]?.split("/")[0];
+        return id ? `https://www.youtube.com/embed/${id}` : "";
+      }
+      return "";
     }
-    if (url.includes("youtu.be/")) {
-      const id = url.split("youtu.be/")[1]?.split("?")[0];
-      return `https://www.youtube.com/embed/${id}`;
+    if (host.includes("youtu.be")) {
+      const id = parsed.pathname.replace(/^\//, "").split("/")[0];
+      return id ? `https://www.youtube.com/embed/${id}` : "";
     }
-    if (url.includes("vimeo.com/")) {
-      const id = url.split("vimeo.com/")[1]?.split("?")[0];
-      return `https://player.vimeo.com/video/${id}`;
+    if (host.includes("vimeo.com")) {
+      const id = parsed.pathname.replace(/^\//, "").split("/")[0];
+      return /^\d+$/.test(id) ? `https://player.vimeo.com/video/${id}` : "";
     }
   } catch (e) {}
-  return url;
+  return "";
 };
 
 const detectMediaType = (url) => {
@@ -2315,14 +2328,16 @@ export default function ChatWindow({
                             >
                               {msg.mediaUrl}
                             </a>
-                            <div style={{ borderRadius: "10px", overflow: "hidden", background: "#000" }}>
-                              <iframe 
-                                src={getEmbedUrl(msg.mediaUrl)} 
-                                title="Video player" 
-                                style={{ width: "100%", height: "200px", border: "none", display: "block" }} 
-                                allowFullScreen 
-                              />
-                            </div>
+                            {getEmbedUrl(msg.mediaUrl) && (
+                              <div style={{ borderRadius: "10px", overflow: "hidden", background: "#000" }}>
+                                <iframe 
+                                  src={getEmbedUrl(msg.mediaUrl)} 
+                                  title="Video player" 
+                                  style={{ width: "100%", height: "200px", border: "none", display: "block" }} 
+                                  allowFullScreen 
+                                />
+                              </div>
+                            )}
                           </div>
                         ) : (
                           <video 

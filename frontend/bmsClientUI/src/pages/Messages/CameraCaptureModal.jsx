@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Camera, FolderOpen, Loader2, RefreshCw, RotateCcw, Send, X } from "lucide-react";
 
 /**
@@ -180,7 +181,7 @@ export default function CameraCaptureModal({
     }
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -188,9 +189,8 @@ export default function CameraCaptureModal({
       style={{
         position: "fixed",
         inset: 0,
-        zIndex: 9999,
-        background: "rgba(11, 20, 26, 0.82)",
-        backdropFilter: "blur(4px)",
+        zIndex: 100000,
+        background: "rgba(11, 20, 26, 0.85)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -506,6 +506,7 @@ export default function CameraCaptureModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
