@@ -1531,7 +1531,7 @@ export default function Profile() {
               boxShadow: "0 4px 20px rgba(15, 23, 42, 0.04)",
               marginBottom: "20px"
             }}>
-              <div style={{ display: "flex", flexDirection: "row", gap: "20px", alignItems: "stretch" }}>
+              <div className="prof-card-main" style={{ display: "flex", flexDirection: "row", gap: "20px", alignItems: "stretch" }}>
 
                 {/* 1. Photo container (Exact dimension from Image 1, unstretched) */}
                 <div
@@ -1948,7 +1948,7 @@ export default function Profile() {
                   </div>
 
                   {/* Row 3: Two Side-by-Side Sub-Cards (Details on Left, About on Right) */}
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1.1fr", gap: "12px", alignItems: "stretch", marginTop: "6px" }}>
+                  <div className="prof-details-about-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1.1fr", gap: "12px", alignItems: "stretch", marginTop: "6px" }}>
                     
                     {/* Left Box: Details */}
                     <div style={{

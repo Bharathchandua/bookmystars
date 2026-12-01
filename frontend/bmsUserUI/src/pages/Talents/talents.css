@@ -70,12 +70,13 @@
 /* ─── Two-Column Grid ──────────────────────── */
 .talents-two-col {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   padding: 0 24px 32px;
   max-width: 1540px;
   margin: 0 auto;
   width: 100%;
+  box-sizing: border-box;
 }
 
 @media (min-width: 1140px) {
@@ -88,12 +89,16 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .talents-right-col {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* ─── Tabs Row ─────────────────────────────── */
@@ -541,4 +546,80 @@
   justify-content: center;
   color: #ee008f;
   flex-shrink: 0;
+}
+
+/* ─── Mobile Responsive Layout for Talents Directory ─── */
+@media (max-width: 768px) {
+  .talents-page {
+    margin-top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+    box-sizing: border-box !important;
+  }
+
+  .talents-hero {
+    padding: 16px 14px 10px !important;
+    flex-direction: column !important;
+    min-height: auto !important;
+    gap: 10px !important;
+  }
+
+  .talents-hero-title {
+    font-size: 21px !important;
+  }
+
+  .talents-two-col {
+    padding: 0 12px 24px !important;
+    gap: 16px !important;
+  }
+
+  .talents-tabs-container {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    gap: 6px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .talents-tab-pill {
+    padding: 6px 11px !important;
+    font-size: 12px !important;
+  }
+
+  .talents-filter-bar {
+    padding: 10px !important;
+    gap: 8px !important;
+  }
+
+  .talents-search-wrapper {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  .talents-dropdowns-group {
+    width: 100% !important;
+  }
+
+  .talents-select {
+    flex: 1 1 120px !important;
+    min-width: 0 !important;
+  }
+
+  .talents-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .talents-cards-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 14px !important;
+  }
+
+  .talent-item-card {
+    padding: 14px !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
 }

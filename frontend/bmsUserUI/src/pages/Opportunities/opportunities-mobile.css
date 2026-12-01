@@ -419,3 +419,57 @@
     margin-top: 16px !important;
   }
 }
+
+/* ─── Mobile Phone Full-Width Opportunity Cards & Wrapping Tabs ─── */
+@media (max-width: 768px) {
+  .opp-page,
+  .opp-two-col,
+  .opp-left,
+  .opp-right {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+  }
+
+  .opp-tabs-row {
+    flex-wrap: wrap !important;
+    gap: 4px 6px !important;
+    overflow-x: visible !important;
+  }
+
+  .opp-tab-btn {
+    padding: 6px 9px !important;
+    font-size: 12px !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .opp-cards-container {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+
+  .opp-list-card {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .opp-list-thumb img {
+    height: 150px !important;
+  }
+
+  .opp-list-title {
+    font-size: 14px !important;
+  }
+
+  .opp-list-desc {
+    font-size: 12px !important;
+  }
+
+  .opp-view-details-btn {
+    padding: 7px 12px !important;
+    font-size: 12px !important;
+  }
+}

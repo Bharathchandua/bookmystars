@@ -402,3 +402,42 @@
     width: 100% !important;
   }
 }
+
+/* ─── Mobile Profile Hero & Details/About Vertical Stack ─── */
+@media (max-width: 768px) {
+  .prof-page-wrapper,
+  .prof-layout,
+  .prof-main,
+  .prof-header-card,
+  .prof-card-main,
+  .prof-details-about-grid,
+  .prof-card-right {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .prof-header-card {
+    padding: 14px !important;
+  }
+
+  .prof-card-main {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 14px !important;
+  }
+
+  .prof-photo-col {
+    width: 100% !important;
+    max-width: 210px !important;
+    min-width: 0 !important;
+    height: 240px !important;
+    min-height: 240px !important;
+    margin: 0 auto !important;
+  }
+
+  .prof-details-about-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+}

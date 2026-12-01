@@ -221,9 +221,15 @@
     margin: 0 16px !important;
   }
   .msg-bubble-wrap {
-    padding: 10px 14px !important; /* Scale down bubble padding on mobile */
+    padding: 10px 34px 10px 14px !important; /* Scale down padding while clearing options chevron */
     gap: 6px !important;
     border-radius: 12px !important;
+  }
+  .msg-bubble-chevron-btn {
+    top: 6px !important;
+    right: 6px !important;
+    width: 20px !important;
+    height: 20px !important;
   }
   .msg-bubble-text {
     font-size: 13.5px !important;

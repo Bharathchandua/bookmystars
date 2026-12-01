@@ -1311,7 +1311,7 @@ export default function Dashboard() {
               <div className="db-profile-three-col-grid">
                 
                 {/* ════════════════ SECTION 1: IDENTITY & DEMOGRAPHICS (LEFT) ════════════════ */}
-                <div className="db-profile-col-divider" style={{
+                <div className="db-profile-col-divider db-dashboard-identity-row" style={{
                   display: "flex",
                   flexDirection: "row",
                   alignItems: "center",
@@ -1321,6 +1321,7 @@ export default function Dashboard() {
                 }}>
                   {/* Square / Portrait Photo Frame (Matching Profile & Original Dashboard) */}
                   <div
+                    className="db-dashboard-hero-photo"
                     onClick={() => profile.photo && setViewingPhotoModal({ url: profile.photo, title: `${profile.name || "Talent"}'s Profile Photo` })}
                     style={{
                       position: "relative",
@@ -1685,7 +1686,7 @@ export default function Dashboard() {
                 </div>
 
                 {/* ════════════════ SECTION 3: ACTIONS & SOCIAL SHARE (RIGHT) ════════════════ */}
-                <div style={{
+                <div className="db-dashboard-actions-col" style={{
                   display: "flex",
                   flexDirection: "column",
                   justifyContent: "space-between",

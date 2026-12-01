@@ -123,6 +123,7 @@ export default function Header({
 
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [localSearchQuery, setLocalSearchQuery] = useState("");
   const [selectedRole, setSelectedRole] = useState("Actor");
 
@@ -463,25 +464,25 @@ export default function Header({
     <header className={`db-header ${pageTitle === "Profile" ? "db-header--profile" : ""} ${pageTitle === "Auditions & Castings" ? "db-header--auditions" : ""}`}>
       
       {/* Left side: Title & Mobile Hamburger */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 min-w-0 flex-1">
         <PagesButton
           onClick={toggleSidebar}
-          className="db-mobile-menu-btn p-1.5 rounded-lg lg:hidden flex items-center justify-center transition-colors cursor-pointer"
+          className="db-mobile-menu-btn p-1.5 rounded-lg lg:hidden flex items-center justify-center transition-colors cursor-pointer shrink-0"
           aria-label="Toggle Sidebar"
           style={{ background: 'transparent', border: 'none', color: '#334155' }}
         >
           {sidebarOpen ? <X size={22} style={{ color: '#334155' }} /> : <Menu size={22} style={{ color: '#334155' }} />}
         </PagesButton>
-        <div className="flex flex-col text-left">
-          <h1 className="leading-tight">{pageTitle || "Dashboard"}</h1>
-          {subTitle && <span className="text-[11px] text-slate-500 font-medium mt-0.5">{subTitle}</span>}
+        <div className="flex flex-col text-left min-w-0">
+          <h1 className="leading-tight truncate">{pageTitle || "Dashboard"}</h1>
+          {subTitle && <span className="text-[11px] text-slate-500 font-medium mt-0.5 truncate">{subTitle}</span>}
         </div>
       </div>
 
       {/* Right side: Search, Notifications & Profile */}
       <div className="db-header-right">
         
-        {/* Search Bar */}
+        {/* Search Bar (Desktop & Tablet) */}
         <div className="db-search-wrapper">
           <input
             type="text"
@@ -493,8 +494,19 @@ export default function Header({
           <Search size={18} className="db-search-icon" />
         </div>
 
+        {/* Mobile Expandable Search Trigger */}
+        <PagesButton
+          type="button"
+          onClick={() => setMobileSearchOpen((prev) => !prev)}
+          className="db-mobile-search-btn"
+          aria-label="Toggle Search"
+          title={searchPlaceholder || "Search"}
+        >
+          {mobileSearchOpen ? <X size={15} /> : <Search size={15} />}
+        </PagesButton>
+
         {/* Extra actions injected by the current page (e.g. Profile: Share, Heart, Dots) */}
-        {headerExtras && headerExtras}
+        {headerExtras && <div className="db-header-extras">{headerExtras}</div>}
 
         {/* Notifications Icon & Dropdown */}
         <div className="relative" ref={notifRef}>
@@ -1100,6 +1112,31 @@ export default function Header({
         </div>
 
       </div>
+
+      {/* Mobile Search Dropdown Bar */}
+      {mobileSearchOpen && (
+        <div className="db-mobile-search-bar">
+          <Search size={15} style={{ color: "#64748b", flexShrink: 0 }} />
+          <input
+            type="text"
+            placeholder={searchPlaceholder || "Search anything..."}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="db-mobile-search-input"
+            autoFocus
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              style={{ border: "none", background: "transparent", color: "#94a3b8", cursor: "pointer", padding: 2 }}
+              aria-label="Clear search"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      )}
     </header>
   );
 }

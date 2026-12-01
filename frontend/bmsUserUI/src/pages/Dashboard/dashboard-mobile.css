@@ -415,3 +415,67 @@
   }
 }
 
+
+/* ─── Mobile Phone Responsive Grid & Overflow Hardening ─── */
+@media (max-width: 900px) {
+  .db-grid-container,
+  .db-widgets-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .db-profile-three-col-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .db-grid-container > *,
+  .db-widgets-grid > *,
+  .db-profile-three-col-grid > *,
+  .card-widget,
+  .db-stats-container-box,
+  .db-quick-actions-container-box {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .db-dashboard-actions-col {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+}
+
+@media (max-width: 576px) {
+  .db-workspace {
+    padding: 14px 12px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .card-widget {
+    padding: 14px 12px !important;
+  }
+
+  .db-dashboard-identity-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding-right: 0 !important;
+    border-right: none !important;
+    gap: 14px !important;
+  }
+
+  .db-dashboard-hero-photo {
+    width: 100% !important;
+    max-width: 210px !important;
+    height: 230px !important;
+    margin: 0 auto !important;
+  }
+
+  .db-quick-actions-grid-wrapper {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}

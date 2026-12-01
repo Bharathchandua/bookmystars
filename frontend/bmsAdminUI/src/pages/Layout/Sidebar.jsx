@@ -63,7 +63,7 @@ export default function Sidebar({ isOpen, isPinned, onToggle, onHoverOpen, onHov
       {/* Mobile Drawer Overlay */}
       {isOpen && (
         <div
-          className={`fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm transition-opacity duration-300 ${window.innerWidth > 1024 ? "hidden" : "block"}`}
+          className={`db-sidebar-overlay fixed inset-0 z-[1050] bg-slate-900/40 backdrop-blur-sm transition-opacity duration-300 ${window.innerWidth > 1024 ? "hidden" : "block"}`}
           onClick={onToggle}
         />
       )}

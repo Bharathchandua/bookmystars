@@ -593,3 +593,69 @@
   }
 }
 
+
+/* ─── Mobile Phone MyMedia Viewport & Grid Constraints ─── */
+@media (max-width: 768px) {
+  .mm-page,
+  .mm-layout,
+  .mm-main,
+  .mm-controls,
+  .mm-controls-right,
+  .mm-stats-bar,
+  .mm-section,
+  .mm-section-head,
+  .mm-sidebar {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  .mm-page {
+    padding: 12px !important;
+    overflow-x: hidden !important;
+  }
+
+  .mm-tabs {
+    flex-wrap: wrap !important;
+    gap: 4px 12px !important;
+    overflow-x: visible !important;
+    width: 100% !important;
+  }
+
+  .mm-tab {
+    font-size: 13px !important;
+    padding: 6px 0 !important;
+  }
+
+  .mm-controls-right {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .mm-photos-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .mm-videos-grid,
+  .mm-docs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .mm-photos-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .mm-videos-grid,
+  .mm-docs-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .mm-video-upload-card,
+  .mm-doc-upload-card {
+    grid-column: span 1 !important;
+    width: 100% !important;
+  }
+}

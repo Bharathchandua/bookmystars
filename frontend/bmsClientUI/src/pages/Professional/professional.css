@@ -646,3 +646,40 @@
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+/* ─── Mobile Phone Responsive Enhancements ─── */
+@media (max-width: 768px) {
+  .pro-dash-container {
+    padding: 14px 12px 40px 12px !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+  }
+
+  .pro-dash-banner {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    padding: 18px 16px !important;
+    gap: 14px !important;
+  }
+
+  .pro-dash-banner h1 {
+    font-size: 20px !important;
+  }
+
+  .pro-banner-actions {
+    width: 100% !important;
+    flex-wrap: wrap !important;
+  }
+
+  .talents-search-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  .pro-modal-card {
+    max-width: 96vw !important;
+    border-radius: 14px !important;
+  }
+}

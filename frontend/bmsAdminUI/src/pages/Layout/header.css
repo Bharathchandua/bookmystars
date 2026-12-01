@@ -941,3 +941,118 @@
 
 
 
+
+/* ─── Clean Mobile Search Button, Drawer & Unclipped Header Actions ─── */
+.db-mobile-search-btn {
+  display: none !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  border-radius: 7px !important;
+  border: 1px solid #e2e8f0 !important;
+  background: #ffffff !important;
+  color: #475569 !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+  flex-shrink: 0 !important;
+}
+
+.db-mobile-search-btn:hover {
+  border-color: #ee008f !important;
+  color: #ee008f !important;
+}
+
+.db-header-extras {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-shrink: 0 !important;
+}
+
+.db-mobile-search-bar {
+  position: absolute !important;
+  top: 100% !important;
+  left: 0 !important;
+  right: 0 !important;
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  padding: 8px 12px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08) !important;
+  z-index: 95 !important;
+}
+
+.db-mobile-search-input {
+  flex: 1 !important;
+  min-width: 0 !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+  font-size: 13px !important;
+  color: #0f172a !important;
+  background: #f8fafc !important;
+  outline: none !important;
+}
+
+.db-mobile-search-input:focus {
+  border-color: #ee008f !important;
+  background: #ffffff !important;
+}
+
+@media (max-width: 767px) {
+  .db-header {
+    width: 100% !important;
+    max-width: 100vw !important;
+    padding: 0 10px !important;
+    gap: 6px !important;
+    box-sizing: border-box !important;
+  }
+
+  .db-header .db-search-wrapper {
+    display: none !important;
+  }
+
+  .db-mobile-search-btn {
+    display: inline-flex !important;
+  }
+
+  .db-header-right {
+    gap: 6px !important;
+    flex-shrink: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .db-header-extras {
+    gap: 5px !important;
+  }
+
+  .db-header-extras > div {
+    gap: 5px !important;
+  }
+
+  .db-header-extras button:has(svg) {
+    height: 28px !important;
+    min-width: 28px !important;
+    padding: 0 7px !important;
+    font-size: 11px !important;
+    border-radius: 7px !important;
+    gap: 4px !important;
+  }
+
+  .db-header-extras button:has(svg) span:not(.db-header-filter-badge):not(.db-notif-badge) {
+    display: none !important;
+  }
+
+  .db-header-extras button:has(svg):not(:has(.db-header-filter-badge)) {
+    width: 28px !important;
+    padding: 0 !important;
+  }
+
+  .db-header span.text-slate-500 {
+    display: none !important;
+  }
+}
