@@ -2219,7 +2219,17 @@ export default function Profile() {
             {activeTab === "reviews" && <ReviewsTab />}
 
             {/* Rates Tab */}
-            {activeTab === "rates" && <RatesTab />}
+            {activeTab === "rates" && (
+              <RatesTab
+                profileRate={profile.rate}
+                onRateUpdated={(newRate) =>
+                  setProfile((prev) => ({
+                    ...prev,
+                    rate: newRate
+                  }))
+                }
+              />
+            )}
           </div>
 
           {/* ═══ RIGHT SIDEBAR ═══ */}

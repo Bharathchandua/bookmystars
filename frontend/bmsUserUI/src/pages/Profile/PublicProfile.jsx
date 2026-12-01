@@ -7,6 +7,8 @@ import {
   Music, FileText, Download, Lock, Unlock, Clock, UserCheck, Shield
 } from "lucide-react";
 import { getPublicUserProfile, requestProfileAccess } from "../../features/bms/api/profile/profileApi";
+import { getUserRatePackages } from "../../features/bms/api/profile/ratesApi";
+import { formatRatePackagePrice } from "./RatesTab.jsx";
 import { getStoredUser } from "../../features/bms/api/auth/authApi";
 import { getFullImageUrl } from "../../features/bms/api/media/portfolioApi";
 import { showSuccess, showError, showWarning } from "../../shared/utils/alert";
@@ -31,6 +33,7 @@ export default function PublicProfile() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [data, setData] = useState(null);
+  const [ratePackages, setRatePackages] = useState([]);
 
   // Modals for viewer
   const [activePhoto, setActivePhoto] = useState(null);
@@ -58,6 +61,16 @@ export default function PublicProfile() {
         const viewerEmail = localStorage.getItem("bms_viewer_request_email") || storedUser?.email;
         const res = await getPublicUserProfile(userId, viewerEmail);
         setData(res);
+        const hasAuthToken = Boolean(
+          sessionStorage.getItem("bms_token") || localStorage.getItem("bms_token")
+        );
+        const canViewDetails = !res?.isPrivate || res?.accessStatus === "APPROVED" || res?.accessStatus === "PUBLIC";
+        if (hasAuthToken && canViewDetails) {
+          const pkgList = await getUserRatePackages(userId);
+          setRatePackages(Array.isArray(pkgList) ? pkgList : []);
+        } else {
+          setRatePackages([]);
+        }
       } catch (err) {
         setError(err.message || "Unable to load talent profile");
       } finally {
@@ -682,6 +695,56 @@ export default function PublicProfile() {
                   >
                     <Download size={13} /> Download
                   </a>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ── RATE PACKAGES ── */}
+        {ratePackages.length > 0 && (
+          <section style={{ marginBottom: "36px" }}>
+            <h3 style={{ fontSize: "16px", fontWeight: "800", color: "#0f172a", display: "flex", alignItems: "center", gap: "8px", margin: "0 0 16px 0" }}>
+              <span style={{ color: "#e91e8c" }}>₹</span>
+              <span>Rates &amp; Booking Packages ({ratePackages.length})</span>
+            </h3>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "16px" }}>
+              {ratePackages.map(pkg => (
+                <div
+                  key={pkg.id}
+                  style={{
+                    background: pkg.mostPopular ? "linear-gradient(145deg, #fff 0%, #fdf2f8 100%)" : "#ffffff",
+                    padding: "20px",
+                    borderRadius: "14px",
+                    border: pkg.mostPopular ? "1.5px solid #e91e8c" : "1px solid #e2e8f0",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "8px"
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ fontWeight: "800", fontSize: "15px", color: "#0f172a" }}>{pkg.packageName}</span>
+                    {pkg.mostPopular && (
+                      <span style={{ fontSize: "10.5px", fontWeight: "800", color: "#fff", background: "#e91e8c", padding: "2px 8px", borderRadius: "12px" }}>
+                        Popular
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: "22px", fontWeight: "900", color: "#e91e8c" }}>
+                    {formatRatePackagePrice(pkg)}
+                  </div>
+                  <div style={{ fontSize: "12px", color: "#64748b", fontWeight: "600", display: "flex", alignItems: "center", gap: "4px" }}>
+                    <Clock size={12} /> {pkg.duration}
+                  </div>
+                  {Array.isArray(pkg.features) && pkg.features.length > 0 && (
+                    <ul style={{ margin: "6px 0 0 0", padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: "5px" }}>
+                      {pkg.features.map((feat, fi) => (
+                        <li key={fi} style={{ fontSize: "12px", color: "#475569", display: "flex", alignItems: "center", gap: "6px" }}>
+                          <CheckCircle2 size={12} color="#22c55e" /> {feat}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               ))}
             </div>

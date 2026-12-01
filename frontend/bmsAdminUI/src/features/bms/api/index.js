@@ -8,6 +8,7 @@ export * from "./profile/workExperienceApi";
 export * from "./profile/measurementsApi";
 export * from "./profile/skillsApi";
 export * from "./profile/profileAccessApi";
+export * from "./profile/ratesApi";
 export * from "./media/portfolioApi";
 export * from "./media/videoApi";
 export * from "./media/audioApi";
