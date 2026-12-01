@@ -43,7 +43,7 @@ export function getFullImageUrl(url) {
  */
 export function splitTextWithUrls(text) {
   if (!text || typeof text !== "string") return [];
-  const urlRegex = /(https?:\/\/[^\s<>"']+)/gi;
+  const urlRegex = /((?:https?:\/\/|www\.)[^\s<>"']+)/gi;
   const parts = [];
   let lastIndex = 0;
   let match;
@@ -57,7 +57,8 @@ export function splitTextWithUrls(text) {
       trailing = rawUrl.slice(-1) + trailing;
       rawUrl = rawUrl.slice(0, -1);
     }
-    parts.push({ type: "url", value: rawUrl });
+    const href = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+    parts.push({ type: "url", value: rawUrl, href });
     if (trailing) {
       parts.push({ type: "text", value: trailing });
     }

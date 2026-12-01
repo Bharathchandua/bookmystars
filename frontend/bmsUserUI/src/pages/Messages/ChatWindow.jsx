@@ -16,6 +16,7 @@ import {
   getFullImageUrl 
 } from "../../features/bms/api";
 import { splitTextWithUrls, formatDurationSeconds } from "../../shared/utils/formatters";
+import CameraCaptureModal from "./CameraCaptureModal";
 
 const isYouTubeOrVimeo = (url) => {
   if (!url || typeof url !== "string") return false;
@@ -52,7 +53,7 @@ const detectMediaType = (url) => {
   return "DOCUMENT";
 };
 
-const renderMessageTextWithLinks = (text, isMe) => {
+const renderMessageTextWithLinks = (text) => {
   if (!text || typeof text !== "string") return text;
   const parts = splitTextWithUrls(text);
   if (!parts.length) return text;
@@ -60,14 +61,16 @@ const renderMessageTextWithLinks = (text, isMe) => {
     part.type === "url" ? (
       <a
         key={idx}
-        href={part.value}
+        href={part.href || part.value}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={(e) => e.stopPropagation()}
         style={{
-          color: isMe ? "#be185d" : "#2563eb",
+          color: "#027eb5",
           textDecoration: "underline",
           fontWeight: 600,
-          wordBreak: "break-all"
+          wordBreak: "break-all",
+          cursor: "pointer"
         }}
       >
         {part.value}
@@ -203,6 +206,7 @@ export default function ChatWindow({
   const localFileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
   const audioFallbackInputRef = useRef(null);
+  const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
   const typingDebounceRef = useRef(null);
   const typingThrottleRef = useRef(0);
 
@@ -355,15 +359,18 @@ export default function ChatWindow({
     if (typingDebounceRef.current) clearTimeout(typingDebounceRef.current);
     if (onTyping) onTyping(false);
 
-    const isStandaloneUrl = /^https?:\/\/\S+$/i.test(trimmed);
+    const isHttpUrl = /^https?:\/\/\S+$/i.test(trimmed);
+    const isWwwUrl = /^www\.\S+\.\S+$/i.test(trimmed);
+    const isStandaloneUrl = isHttpUrl || isWwwUrl;
+    const normalizedUrl = isWwwUrl ? `https://${trimmed}` : trimmed;
     const detectedType = isStandaloneUrl
-      ? (isYouTubeOrVimeo(trimmed) ? "VIDEO" : detectMediaType(trimmed))
+      ? (isYouTubeOrVimeo(normalizedUrl) ? "VIDEO" : detectMediaType(normalizedUrl))
       : null;
 
     onSendMessage({
       text: isStandaloneUrl ? "" : trimmed,
       messageText: isStandaloneUrl ? "" : trimmed,
-      ...(isStandaloneUrl ? { mediaUrl: trimmed, mediaType: detectedType, fileName: trimmed } : {}),
+      ...(isStandaloneUrl ? { mediaUrl: normalizedUrl, mediaType: detectedType, fileName: trimmed } : {}),
       replyTo: replyingTo ? {
         id: replyingTo.id,
         senderName: replyingTo.sender === "me" ? "You" : activeChat?.name,
@@ -2299,13 +2306,30 @@ export default function ChatWindow({
 
                       {mediaType === "VIDEO" && (
                         isYouTubeOrVimeo(msg.mediaUrl) ? (
-                          <div style={{ borderRadius: "10px", overflow: "hidden", background: "#000" }}>
-                            <iframe 
-                              src={getEmbedUrl(msg.mediaUrl)} 
-                              title="Video player" 
-                              style={{ width: "100%", height: "200px", border: "none", display: "block" }} 
-                              allowFullScreen 
-                            />
+                          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                            <a
+                              href={msg.mediaUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              style={{
+                                color: "#027eb5",
+                                textDecoration: "underline",
+                                fontSize: "13px",
+                                fontWeight: 600,
+                                wordBreak: "break-all"
+                              }}
+                            >
+                              {msg.mediaUrl}
+                            </a>
+                            <div style={{ borderRadius: "10px", overflow: "hidden", background: "#000" }}>
+                              <iframe 
+                                src={getEmbedUrl(msg.mediaUrl)} 
+                                title="Video player" 
+                                style={{ width: "100%", height: "200px", border: "none", display: "block" }} 
+                                allowFullScreen 
+                              />
+                            </div>
                           </div>
                         ) : (
                           <video 
@@ -2361,7 +2385,7 @@ export default function ChatWindow({
                                 <div style={{ fontSize: "12.5px", fontWeight: 700, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                                   {msg.fileName || "Audio Track / Voice Reel"}
                                 </div>
-                                <div style={{ fontSize: "11px", color: "#ee008f", fontWeight: 600, display: "flex", alignItems: "center", gap: "4px" }}>
+                                <div style={{ fontSize: "11px", color: "#027eb5", textDecoration: "underline", fontWeight: 600, display: "flex", alignItems: "center", gap: "4px" }}>
                                   <span>Open audio link</span>
                                   <ExternalLink size={11} />
                                 </div>
@@ -2458,9 +2482,9 @@ export default function ChatWindow({
                           </div>
                           <div style={{ overflow: "hidden", flex: 1 }}>
                             <div style={{ fontSize: "13px", fontWeight: 700, color: "#0f172a", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
-                              {msg.fileName || "Shared Media Link"}
+                              {msg.fileName && msg.fileName !== msg.mediaUrl ? msg.fileName : "Shared Link"}
                             </div>
-                            <div style={{ fontSize: "11px", color: "#64748b", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
+                            <div style={{ fontSize: "12.5px", color: "#027eb5", textDecoration: "underline", fontWeight: 600, textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
                               {msg.mediaUrl}
                             </div>
                           </div>
@@ -2684,6 +2708,7 @@ export default function ChatWindow({
           <input
             type="file"
             ref={cameraInputRef}
+            capture="environment"
             multiple
             onChange={handleLocalFileSelect}
             style={{ display: "none" }}
@@ -2921,7 +2946,7 @@ export default function ChatWindow({
                       className="msg-capsule-icon-btn" 
                       type="button" 
                       title="Camera / Take Photo"
-                      onClick={() => cameraInputRef.current?.click()}
+                      onClick={() => setIsCameraModalOpen(true)}
                     >
                       <Camera size={20} />
                     </PagesButton>
@@ -3964,6 +3989,17 @@ export default function ChatWindow({
           </div>
         </div>
       )}
+
+      <CameraCaptureModal
+        isOpen={isCameraModalOpen}
+        onClose={() => setIsCameraModalOpen(false)}
+        onCaptureSend={async (file, caption) => {
+          if (onUploadFile) {
+            await onUploadFile(file, caption);
+          }
+        }}
+        onFallbackFilePick={() => cameraInputRef.current?.click()}
+      />
     </div>
   );
 }

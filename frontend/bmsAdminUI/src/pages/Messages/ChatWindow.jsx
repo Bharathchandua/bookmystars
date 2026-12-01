@@ -15,14 +15,16 @@ const renderMessageTextWithLinks = (text, isMe) => {
     part.type === "url" ? (
       <a
         key={idx}
-        href={part.value}
+        href={part.href || part.value}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={(e) => e.stopPropagation()}
         style={{
-          color: isMe ? "#be185d" : "#2563eb",
+          color: "#027eb5",
           textDecoration: "underline",
           fontWeight: 600,
-          wordBreak: "break-all"
+          wordBreak: "break-all",
+          cursor: "pointer"
         }}
       >
         {part.value}
@@ -840,7 +842,17 @@ export default function ChatWindow({
               <VerticalPaperclipIcon size={19} />
             </PagesButton>
             {!inputText.trim() && (
-              <PagesButton className="msg-capsule-icon-btn" type="button" title="Camera">
+              <PagesButton
+                className="msg-capsule-icon-btn"
+                type="button"
+                title="Camera"
+                onClick={() =>
+                  showWarning(
+                    "Camera Unavailable",
+                    "Camera & media capture are available in Talent, Client, and Partner messaging portals. You can paste any media URL here to share it as a clickable link."
+                  )
+                }
+              >
                 <Camera size={20} />
               </PagesButton>
             )}

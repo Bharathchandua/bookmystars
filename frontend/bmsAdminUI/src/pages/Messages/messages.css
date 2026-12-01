@@ -568,7 +568,10 @@ html:has(.msg-page) {
   flex: 1;
   display: flex;
   flex-direction: column;
-  background: #fafbff;
+  background-color: #fbf6fa;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(28,32) rotate(-18)' stroke='%23ec4899' stroke-opacity='0.13' stroke-width='1.5'%3E%3Cpolygon points='12,2 15,9 22,9 16.5,13.5 18.5,21 12,16.5 5.5,21 7.5,13.5 2,9 9,9'/%3E%3C/g%3E%3Cg transform='translate(180,26) rotate(14)' stroke='%238b5cf6' stroke-opacity='0.13' stroke-width='1.5'%3E%3Crect x='2' y='6' width='20' height='14' rx='3'/%3E%3Cpath d='M8 6l2-3h4l2 3'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/g%3E%3Cg transform='translate(115,105) rotate(-16)'%3E%3Ctext x='0' y='16' font-family='Inter,Arial,sans-serif' font-size='13' font-weight='800' letter-spacing='0.8' fill='%23ec4899' fill-opacity='0.09'%3EBookMyStars%3C/text%3E%3C/g%3E%3Cg transform='translate(32,168) rotate(12)' stroke='%2364748b' stroke-opacity='0.14' stroke-width='1.5'%3E%3Crect x='9' y='2' width='6' height='11' rx='3'/%3E%3Cpath d='M5 10v2a7 7 0 0 0 14 0v-2'/%3E%3Cpath d='M12 19v3M9 22h6'/%3E%3C/g%3E%3Cg transform='translate(195,152) rotate(-12)' stroke='%23ec4899' stroke-opacity='0.12' stroke-width='1.5'%3E%3Crect x='2' y='7' width='20' height='14' rx='2'/%3E%3Cpath d='M2 11h20M7 7l3-4M14 7l3-4'/%3E%3C/g%3E%3Cg transform='translate(108,215) rotate(-14)'%3E%3Ctext x='0' y='16' font-family='Inter,Arial,sans-serif' font-size='11' font-weight='700' letter-spacing='1' fill='%238b5cf6' fill-opacity='0.08'%3E★ CASTING &amp; TALENT ★%3C/text%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 260px 260px;
   position: relative;
   overflow: hidden;
 }
@@ -667,7 +670,7 @@ html:has(.msg-page) {
   gap: 12px;
   padding: 16px 20px 24px 20px !important;
   border-top: none !important; /* REMOVED up side horizontal line */
-  background: #fafbff; /* Matches chat timeline bg to blend seamlessly */
+  background: #fbf6fa; /* Matches chat timeline bg to blend seamlessly */
 }
 
 /* Capsule (White Section) */
