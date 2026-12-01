@@ -2075,7 +2075,9 @@ export default function Profile() {
                           <span>{profile.workType || "Freelance Talent"}</span>
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#ee008f", fontWeight: "800" }}>
-                          <span style={{ fontSize: "12px" }}>₹</span>
+                          {(!profile.rate || !String(profile.rate).trim().startsWith("₹")) && (
+                            <span style={{ fontSize: "12px" }}>₹</span>
+                          )}
                           <span>{profile.rate || "Flexible / Negotiable"}</span>
                         </div>
                       </div>

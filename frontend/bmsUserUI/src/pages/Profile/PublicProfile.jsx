@@ -339,7 +339,7 @@ export default function PublicProfile() {
                     )}
                     {profile.dayRate && (
                       <div style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: "700", color: "#0f172a" }}>
-                        <span>₹</span> {profile.dayRate}
+                        {!String(profile.dayRate).trim().startsWith("₹") && <span>₹</span>} {profile.dayRate}
                       </div>
                     )}
                   </div>
