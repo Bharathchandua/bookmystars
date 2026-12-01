@@ -23,30 +23,30 @@ const isYouTubeOrVimeo = (url) => {
   return /youtube\.com|youtu\.be|vimeo\.com/i.test(url);
 };
 
-const getEmbedUrl = (url) => {
-  if (!url) return "";
+const getYouTubeVideoId = (url) => {
+  if (!url || typeof url !== "string") return "";
   try {
     const parsed = new URL(url.startsWith("http") ? url : `https://${url}`);
     const host = parsed.hostname.toLowerCase();
     if (host.includes("youtube.com")) {
-      if (parsed.pathname === "/watch") {
-        const v = parsed.searchParams.get("v");
-        return v ? `https://www.youtube.com/embed/${v}` : "";
-      }
-      if (parsed.pathname.startsWith("/shorts/")) {
-        const id = parsed.pathname.split("/shorts/")[1]?.split("/")[0];
-        return id ? `https://www.youtube.com/embed/${id}` : "";
-      }
-      if (parsed.pathname.startsWith("/embed/")) {
-        const id = parsed.pathname.split("/embed/")[1]?.split("/")[0];
-        return id ? `https://www.youtube.com/embed/${id}` : "";
-      }
-      return "";
+      if (parsed.pathname === "/watch") return parsed.searchParams.get("v") || "";
+      if (parsed.pathname.startsWith("/shorts/")) return parsed.pathname.split("/shorts/")[1]?.split("/")[0] || "";
+      if (parsed.pathname.startsWith("/embed/")) return parsed.pathname.split("/embed/")[1]?.split("/")[0] || "";
     }
     if (host.includes("youtu.be")) {
-      const id = parsed.pathname.replace(/^\//, "").split("/")[0];
-      return id ? `https://www.youtube.com/embed/${id}` : "";
+      return parsed.pathname.replace(/^\//, "").split("/")[0] || "";
     }
+  } catch (e) {}
+  return "";
+};
+
+const getEmbedUrl = (url) => {
+  const ytId = getYouTubeVideoId(url);
+  if (ytId) return `https://www.youtube.com/embed/${ytId}`;
+  if (!url) return "";
+  try {
+    const parsed = new URL(url.startsWith("http") ? url : `https://${url}`);
+    const host = parsed.hostname.toLowerCase();
     if (host.includes("vimeo.com")) {
       const id = parsed.pathname.replace(/^\//, "").split("/")[0];
       return /^\d+$/.test(id) ? `https://player.vimeo.com/video/${id}` : "";
@@ -220,6 +220,7 @@ export default function ChatWindow({
   const cameraInputRef = useRef(null);
   const audioFallbackInputRef = useRef(null);
   const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
+  const [playingEmbedIds, setPlayingEmbedIds] = useState({});
   const typingDebounceRef = useRef(null);
   const typingThrottleRef = useRef(0);
 
@@ -2336,14 +2337,67 @@ export default function ChatWindow({
                               {msg.mediaUrl}
                             </a>
                             {getEmbedUrl(msg.mediaUrl) && (
-                              <div style={{ borderRadius: "10px", overflow: "hidden", background: "#000" }}>
-                                <iframe 
-                                  src={getEmbedUrl(msg.mediaUrl)} 
-                                  title="Video player" 
-                                  style={{ width: "100%", height: "200px", border: "none", display: "block" }} 
-                                  allowFullScreen 
-                                />
-                              </div>
+                              playingEmbedIds[msg.id] && !isCameraModalOpen ? (
+                                <div style={{ borderRadius: "10px", overflow: "hidden", background: "#000" }}>
+                                  <iframe 
+                                    src={getEmbedUrl(msg.mediaUrl)} 
+                                    title="Video player" 
+                                    style={{ width: "100%", height: "200px", border: "none", display: "block" }} 
+                                    allowFullScreen 
+                                  />
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setPlayingEmbedIds((prev) => ({ ...prev, [msg.id]: true }));
+                                  }}
+                                  style={{
+                                    position: "relative",
+                                    width: "100%",
+                                    height: "170px",
+                                    borderRadius: "10px",
+                                    overflow: "hidden",
+                                    background: "#0f172a",
+                                    border: "1px solid rgba(15, 23, 42, 0.12)",
+                                    padding: 0,
+                                    cursor: "pointer",
+                                    display: "block"
+                                  }}
+                                  title="Play video inline"
+                                >
+                                  {getYouTubeVideoId(msg.mediaUrl) ? (
+                                    <img
+                                      src={`https://i.ytimg.com/vi/${getYouTubeVideoId(msg.mediaUrl)}/hqdefault.jpg`}
+                                      alt="Video preview"
+                                      style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: 0.9 }}
+                                    />
+                                  ) : null}
+                                  <div style={{
+                                    position: "absolute",
+                                    inset: 0,
+                                    background: "rgba(15, 23, 42, 0.28)",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "center"
+                                  }}>
+                                    <div style={{
+                                      width: 48,
+                                      height: 48,
+                                      borderRadius: "50%",
+                                      background: "rgba(238, 0, 143, 0.92)",
+                                      color: "#ffffff",
+                                      display: "flex",
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                      boxShadow: "0 4px 14px rgba(0,0,0,0.35)"
+                                    }}>
+                                      <Play size={22} fill="#ffffff" style={{ marginLeft: 2 }} />
+                                    </div>
+                                  </div>
+                                </button>
+                              )
                             )}
                           </div>
                         ) : (
