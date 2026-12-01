@@ -15,6 +15,7 @@ import {
   getMyDocuments, 
   getFullImageUrl 
 } from "../../features/bms/api";
+import { splitTextWithUrls, formatDurationSeconds } from "../../shared/utils/formatters";
 
 const isYouTubeOrVimeo = (url) => {
   if (!url || typeof url !== "string") return false;
@@ -45,10 +46,36 @@ const detectMediaType = (url) => {
   const clean = url.split("?")[0].toLowerCase();
   if (/\.(jpg|jpeg|png|webp|gif|bmp|svg)$/i.test(clean)) return "IMAGE";
   if (/\.(mp4|webm|mov|mkv|avi|m4v)$/i.test(clean)) return "VIDEO";
-  if (/\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(clean)) return "AUDIO";
+  if (/\.(mp3|wav|ogg|m4a|aac|flac|opus|amr|3gp)$/i.test(clean) || clean.includes("/uploads/audios/")) return "AUDIO";
   if (/\.(pdf|doc|docx|txt|xls|xlsx|ppt|pptx)$/i.test(clean)) return "DOCUMENT";
   if (/^https?:\/\//i.test(url)) return "LINK";
   return "DOCUMENT";
+};
+
+const renderMessageTextWithLinks = (text, isMe) => {
+  if (!text || typeof text !== "string") return text;
+  const parts = splitTextWithUrls(text);
+  if (!parts.length) return text;
+  return parts.map((part, idx) =>
+    part.type === "url" ? (
+      <a
+        key={idx}
+        href={part.value}
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{
+          color: isMe ? "#be185d" : "#2563eb",
+          textDecoration: "underline",
+          fontWeight: 600,
+          wordBreak: "break-all"
+        }}
+      >
+        {part.value}
+      </a>
+    ) : (
+      <span key={idx}>{part.value}</span>
+    )
+  );
 };
 
 const formatFileSize = (bytes) => {
@@ -175,8 +202,45 @@ export default function ChatWindow({
   // Hidden file inputs
   const localFileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
+  const audioFallbackInputRef = useRef(null);
   const typingDebounceRef = useRef(null);
   const typingThrottleRef = useRef(0);
+
+  // Voice recording state & refs (MediaRecorder API)
+  const [isRecordingAudio, setIsRecordingAudio] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [isUploadingVoice, setIsUploadingVoice] = useState(false);
+  const mediaRecorderRef = useRef(null);
+  const recordingStreamRef = useRef(null);
+  const recordingTimerRef = useRef(null);
+  const audioChunksRef = useRef([]);
+  const shouldSendRecordingRef = useRef(false);
+
+  const stopRecordingCleanup = () => {
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    if (recordingStreamRef.current) {
+      recordingStreamRef.current.getTracks().forEach((t) => {
+        try { t.stop(); } catch (_) {}
+      });
+      recordingStreamRef.current = null;
+    }
+    mediaRecorderRef.current = null;
+    setIsRecordingAudio(false);
+    setRecordingSeconds(0);
+  };
+
+  useEffect(() => {
+    return () => {
+      shouldSendRecordingRef.current = false;
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        try { mediaRecorderRef.current.stop(); } catch (_) {}
+      }
+      stopRecordingCleanup();
+    };
+  }, [activeChat?.id]);
 
   // Handle typing with throttling and sensible debounce
   const handleInputChange = (e) => {
@@ -279,12 +343,20 @@ export default function ChatWindow({
   }, []);
 
   const handleSend = () => {
-    if (!inputText.trim()) return;
+    const trimmed = inputText.trim();
+    if (!trimmed) return;
     if (typingDebounceRef.current) clearTimeout(typingDebounceRef.current);
     if (onTyping) onTyping(false);
+
+    const isStandaloneUrl = /^https?:\/\/\S+$/i.test(trimmed);
+    const detectedType = isStandaloneUrl
+      ? (isYouTubeOrVimeo(trimmed) ? "VIDEO" : detectMediaType(trimmed))
+      : null;
+
     onSendMessage({
-      text: inputText.trim(),
-      messageText: inputText.trim(),
+      text: isStandaloneUrl ? "" : trimmed,
+      messageText: isStandaloneUrl ? "" : trimmed,
+      ...(isStandaloneUrl ? { mediaUrl: trimmed, mediaType: detectedType, fileName: trimmed } : {}),
       replyTo: replyingTo ? {
         id: replyingTo.id,
         senderName: replyingTo.sender === "me" ? "You" : activeChat?.name,
@@ -293,6 +365,101 @@ export default function ChatWindow({
     });
     setInputText("");
     setReplyingTo(null);
+  };
+
+  const handleStartVoiceRecording = async () => {
+    if (isRecordingAudio || isUploadingVoice) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === "undefined") {
+      audioFallbackInputRef.current?.click();
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordingStreamRef.current = stream;
+
+      const mimeCandidates = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/mp4",
+        "audio/ogg;codecs=opus",
+        "audio/ogg"
+      ];
+      const chosenMime = mimeCandidates.find((m) => window.MediaRecorder.isTypeSupported?.(m)) || "";
+      const recorder = chosenMime ? new window.MediaRecorder(stream, { mimeType: chosenMime }) : new window.MediaRecorder(stream);
+
+      audioChunksRef.current = [];
+      shouldSendRecordingRef.current = false;
+
+      recorder.ondataavailable = (evt) => {
+        if (evt.data && evt.data.size > 0) {
+          audioChunksRef.current.push(evt.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        const shouldSend = shouldSendRecordingRef.current;
+        const chunks = [...audioChunksRef.current];
+        const mimeType = recorder.mimeType || chosenMime || "audio/webm";
+        stopRecordingCleanup();
+
+        if (!shouldSend || !chunks.length) return;
+        const ext = mimeType.includes("mp4") ? "m4a" : mimeType.includes("ogg") ? "ogg" : "webm";
+        const blob = new Blob(chunks, { type: mimeType });
+        const voiceFile = new File([blob], `voice-message-${Date.now()}.${ext}`, { type: mimeType });
+
+        if (onUploadFile) {
+          try {
+            setIsUploadingVoice(true);
+            await onUploadFile(voiceFile, "");
+          } catch (uploadErr) {
+            console.error("Voice upload error:", uploadErr);
+          } finally {
+            setIsUploadingVoice(false);
+          }
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start(250);
+      setIsRecordingAudio(true);
+      setRecordingSeconds(0);
+      recordingTimerRef.current = setInterval(() => {
+        setRecordingSeconds((s) => s + 1);
+      }, 1000);
+    } catch (err) {
+      stopRecordingCleanup();
+      const result = await Swal.fire({
+        title: "Microphone Access Needed",
+        text: "Could not access microphone. Allow mic permission in your browser, or choose an audio file from your device.",
+        icon: "info",
+        showCancelButton: true,
+        confirmButtonColor: "#ee008f",
+        confirmButtonText: "Select Audio File",
+        cancelButtonText: "Cancel"
+      });
+      if (result.isConfirmed) {
+        audioFallbackInputRef.current?.click();
+      }
+    }
+  };
+
+  const handleStopAndSendVoice = () => {
+    if (!mediaRecorderRef.current || mediaRecorderRef.current.state === "inactive") {
+      stopRecordingCleanup();
+      return;
+    }
+    shouldSendRecordingRef.current = true;
+    mediaRecorderRef.current.stop();
+  };
+
+  const handleCancelVoiceRecording = () => {
+    shouldSendRecordingRef.current = false;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    } else {
+      stopRecordingCleanup();
+    }
   };
 
   // WhatsApp Message Action Handlers
@@ -2147,20 +2314,62 @@ export default function ChatWindow({
                       {mediaType === "AUDIO" && (
                         <div style={{
                           background: isMe ? "rgba(238, 0, 143, 0.08)" : "#f8fafc",
-                          border: isMe ? "1px solid rgba(238, 0, 143, 0.2)" : "1px solid #e2e8f0",
+                          border: isMe ? "1px solid rgba(238, 0, 143, 0.22)" : "1px solid #e2e8f0",
                           padding: "10px 12px",
                           borderRadius: "10px",
                           display: "flex",
                           flexDirection: "column",
-                          gap: "6px"
+                          gap: "8px"
                         }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12.5px", fontWeight: "700", color: "#334155" }}>
-                            <Music size={16} color="#8b5cf6" />
-                            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                              {msg.fileName || "Audio Track / Voice Reel"}
-                            </span>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+                            <a
+                              href={fullMediaUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "8px",
+                                flex: 1,
+                                minWidth: 0,
+                                textDecoration: "none",
+                                color: "#1e293b"
+                              }}
+                              title="Open audio link in new tab"
+                            >
+                              <div style={{
+                                width: 30,
+                                height: 30,
+                                borderRadius: 8,
+                                background: "#f5f3ff",
+                                color: "#8b5cf6",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                flexShrink: 0
+                              }}>
+                                <Music size={16} />
+                              </div>
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{ fontSize: "12.5px", fontWeight: 700, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                  {msg.fileName || "Audio Track / Voice Reel"}
+                                </div>
+                                <div style={{ fontSize: "11px", color: "#ee008f", fontWeight: 600, display: "flex", alignItems: "center", gap: "4px" }}>
+                                  <span>Open audio link</span>
+                                  <ExternalLink size={11} />
+                                </div>
+                              </div>
+                            </a>
+                            <a
+                              href={fullMediaUrl}
+                              download={msg.fileName || "audio-track.mp3"}
+                              title="Download audio file"
+                              style={{ color: "#64748b", display: "inline-flex", alignItems: "center", padding: "4px", flexShrink: 0 }}
+                            >
+                              <Download size={15} />
+                            </a>
                           </div>
-                          <audio src={fullMediaUrl} controls style={{ width: "100%", height: "36px", marginTop: "2px" }} />
+                          <audio src={fullMediaUrl} controls preload="metadata" style={{ width: "100%", height: "36px" }} />
                         </div>
                       )}
 
@@ -2261,7 +2470,7 @@ export default function ChatWindow({
                         ? `❌ ${activeChat.name || "Talent"} declined this shoot offer.`
                         : !isMe && msg.text.startsWith("✅ You accepted this shoot booking offer")
                         ? `✅ ${activeChat.name || "Talent"} accepted this shoot booking offer! The shoot date has been automatically scheduled on the calendar.`
-                        : msg.text}
+                        : renderMessageTextWithLinks(msg.text, isMe)}
                     </div>
                   )}
 
@@ -2473,6 +2682,13 @@ export default function ChatWindow({
             style={{ display: "none" }}
             accept="image/*,video/*"
           />
+          <input
+            type="file"
+            ref={audioFallbackInputRef}
+            onChange={handleLocalFileSelect}
+            style={{ display: "none" }}
+            accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.opus,.amr,.webm"
+          />
 
           {/* Floating Attachment Menu (WhatsApp style above paperclip) */}
           {isAttachMenuOpen && (
@@ -2637,52 +2853,99 @@ export default function ChatWindow({
 
           {/* WhatsApp-style Input Capsule (White Section) */}
           <div className="msg-composer-capsule">
-            {/* Smiley Icon on Left */}
-            <PagesButton className="msg-capsule-icon-btn" type="button" title="Emojis">
-              <WhatsAppEmojiIcon size={21} />
-            </PagesButton>
-
-            {/* Text input */}
-            <input
-              type="text"
-              placeholder="Message"
-              value={inputText}
-              onChange={handleInputChange}
-              onKeyDown={handleKeyDown}
-              className="msg-capsule-input"
-            />
-
-            {/* Right Icons inside Capsule */}
-            <div className="msg-capsule-right-actions">
-              <PagesButton 
-                className="msg-capsule-icon-btn" 
-                type="button" 
-                title="Add Attachment"
-                onClick={() => setIsAttachMenuOpen((prev) => !prev)}
-              >
-                <VerticalPaperclipIcon size={19} />
-              </PagesButton>
-
-              {!inputText.trim() && (
-                <PagesButton 
-                  className="msg-capsule-icon-btn" 
-                  type="button" 
-                  title="Camera / Take Photo"
-                  onClick={() => cameraInputRef.current?.click()}
+            {isRecordingAudio ? (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", padding: "4px 6px", gap: "10px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#ef4444", fontWeight: 700, fontSize: "13px" }}>
+                  <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#ef4444", display: "inline-block" }} />
+                  <span>Recording voice... {formatDurationSeconds(recordingSeconds)}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCancelVoiceRecording}
+                  title="Discard voice recording"
+                  style={{
+                    border: "1px solid #fecaca",
+                    background: "#fef2f2",
+                    color: "#dc2626",
+                    borderRadius: "8px",
+                    padding: "4px 10px",
+                    fontSize: "12px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "4px"
+                  }}
                 >
-                  <Camera size={20} />
+                  <Trash2 size={13} /> Cancel
+                </button>
+              </div>
+            ) : (
+              <>
+                {/* Smiley Icon on Left */}
+                <PagesButton className="msg-capsule-icon-btn" type="button" title="Emojis">
+                  <WhatsAppEmojiIcon size={21} />
                 </PagesButton>
-              )}
-            </div>
+
+                {/* Text input */}
+                <input
+                  type="text"
+                  placeholder={isUploadingVoice ? "Sending voice message..." : "Message"}
+                  value={inputText}
+                  onChange={handleInputChange}
+                  onKeyDown={handleKeyDown}
+                  className="msg-capsule-input"
+                  disabled={isUploadingVoice}
+                />
+
+                {/* Right Icons inside Capsule */}
+                <div className="msg-capsule-right-actions">
+                  <PagesButton 
+                    className="msg-capsule-icon-btn" 
+                    type="button" 
+                    title="Add Attachment"
+                    onClick={() => setIsAttachMenuOpen((prev) => !prev)}
+                  >
+                    <VerticalPaperclipIcon size={19} />
+                  </PagesButton>
+
+                  {!inputText.trim() && (
+                    <PagesButton 
+                      className="msg-capsule-icon-btn" 
+                      type="button" 
+                      title="Camera / Take Photo"
+                      onClick={() => cameraInputRef.current?.click()}
+                    >
+                      <Camera size={20} />
+                    </PagesButton>
+                  )}
+                </div>
+              </>
+            )}
           </div>
 
           {/* Circle Button Outside on Right */}
           <PagesButton
             className="msg-composer-action-circle-btn"
-            onClick={inputText.trim() ? handleSend : undefined}
-            title={inputText.trim() ? "Send Message" : "Voice Message"}
+            onClick={
+              isRecordingAudio
+                ? handleStopAndSendVoice
+                : inputText.trim()
+                ? handleSend
+                : handleStartVoiceRecording
+            }
+            disabled={isUploadingVoice}
+            title={
+              isRecordingAudio
+                ? "Stop & Send Voice Message"
+                : inputText.trim()
+                ? "Send Message"
+                : "Record Voice Message"
+            }
           >
-            {inputText.trim() ? (
+            {isUploadingVoice ? (
+              <Loader2 size={18} className="animate-spin" />
+            ) : isRecordingAudio || inputText.trim() ? (
               <Send size={18} style={{ marginLeft: "2px" }} />
             ) : (
               <Mic size={20} />

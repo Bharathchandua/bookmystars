@@ -1288,7 +1288,7 @@ export default function Messages() {
     let detectedType = "DOCUMENT";
     if (file.type.startsWith("image/")) detectedType = "IMAGE";
     else if (file.type.startsWith("video/")) detectedType = "VIDEO";
-    else if (file.type.startsWith("audio/")) detectedType = "AUDIO";
+    else if (file.type.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|aac|flac|opus|amr|3gp)$/i.test(file.name || "")) detectedType = "AUDIO";
 
     const localBlobUrl = URL.createObjectURL(file);
     const optimisticMsg = {

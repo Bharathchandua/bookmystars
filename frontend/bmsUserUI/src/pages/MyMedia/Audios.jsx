@@ -1,8 +1,8 @@
 import PagesButton from "../common/PagesButton";
 import { useState, useEffect, useRef } from "react";
-import { Play, Pause, MoreVertical, Plus, Trash2, Download } from "lucide-react";
+import { Play, Pause, MoreVertical, Plus, Trash2, Download, Link2, ExternalLink } from "lucide-react";
 import { getFullImageUrl } from "../../features/bms/api/media/portfolioApi";
-import { confirmDelete } from "../../shared/utils/alert";
+import { confirmDelete, showSuccess } from "../../shared/utils/alert";
 
 export default function Audios({ audios, onUploadClick, onDeleteAudio }) {
   const [playingId, setPlayingId] = useState(null);
@@ -121,14 +121,35 @@ export default function Audios({ audios, onUploadClick, onDeleteAudio }) {
                     onClick={e => e.stopPropagation()}
                   >
                     {fullUrl && (
-                      <a
-                        href={fullUrl}
-                        download={`${audio.title || "audio"}.mp3`}
-                        style={{ textDecoration: "none", padding: "6px 10px", fontSize: 12, fontWeight: 600, color: "#475569", borderRadius: 5, display: "flex", alignItems: "center", gap: 8 }}
-                        onClick={() => setActiveMenu(null)}
-                      >
-                        <Download size={13} /> Download
-                      </a>
+                      <>
+                        <a
+                          href={fullUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ textDecoration: "none", padding: "6px 10px", fontSize: 12, fontWeight: 600, color: "#ee008f", borderRadius: 5, display: "flex", alignItems: "center", gap: 8 }}
+                          onClick={() => setActiveMenu(null)}
+                        >
+                          <ExternalLink size={13} /> Open Link
+                        </a>
+                        <PagesButton
+                          style={{ background: "none", border: "none", padding: "6px 10px", fontSize: 12, fontWeight: 600, color: "#475569", borderRadius: 5, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, width: "100%" }}
+                          onClick={() => {
+                            navigator.clipboard?.writeText(fullUrl);
+                            showSuccess("Audio Link Copied", "Direct audio link copied to clipboard.");
+                            setActiveMenu(null);
+                          }}
+                        >
+                          <Link2 size={13} /> Copy Link
+                        </PagesButton>
+                        <a
+                          href={fullUrl}
+                          download={`${audio.title || "audio"}.mp3`}
+                          style={{ textDecoration: "none", padding: "6px 10px", fontSize: 12, fontWeight: 600, color: "#475569", borderRadius: 5, display: "flex", alignItems: "center", gap: 8 }}
+                          onClick={() => setActiveMenu(null)}
+                        >
+                          <Download size={13} /> Download
+                        </a>
+                      </>
                     )}
                     <PagesButton
                       style={{ background: "none", border: "none", padding: "6px 10px", fontSize: 12, fontWeight: 600, color: "#ef4444", borderRadius: 5, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, width: "100%" }}

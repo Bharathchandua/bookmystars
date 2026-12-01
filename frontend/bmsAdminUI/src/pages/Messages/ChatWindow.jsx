@@ -4,6 +4,34 @@ import {
   Phone, Video, MoreVertical, Mic, Send, Camera, ArrowLeft, Lock, Check, X, ShieldCheck, Clock,
   Calendar, MapPin, IndianRupee, Film, CheckCircle2, XCircle 
 } from "lucide-react";
+import { splitTextWithUrls } from "../../shared/utils/formatters";
+import { showWarning } from "../../shared/utils/alert";
+
+const renderMessageTextWithLinks = (text, isMe) => {
+  if (!text || typeof text !== "string") return text;
+  const parts = splitTextWithUrls(text);
+  if (!parts.length) return text;
+  return parts.map((part, idx) =>
+    part.type === "url" ? (
+      <a
+        key={idx}
+        href={part.value}
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{
+          color: isMe ? "#be185d" : "#2563eb",
+          textDecoration: "underline",
+          fontWeight: 600,
+          wordBreak: "break-all"
+        }}
+      >
+        {part.value}
+      </a>
+    ) : (
+      <span key={idx}>{part.value}</span>
+    )
+  );
+};
 
 const WhatsAppEmojiIcon = ({ size = 20, ...props }) => (
   <svg
@@ -761,7 +789,7 @@ export default function ChatWindow({
                       ? `❌ ${activeChat.name || "Talent"} declined this shoot offer.`
                       : !isMe && msg.text?.startsWith("✅ You accepted this shoot booking offer")
                       ? `✅ ${activeChat.name || "Talent"} accepted this shoot booking offer! The shoot date has been automatically scheduled on the calendar.`
-                      : msg.text}
+                      : renderMessageTextWithLinks(msg.text, isMe)}
                   </div>
                   <div className="msg-bubble-meta">
                     <span className="msg-bubble-time">{msg.time}</span>
@@ -822,7 +850,11 @@ export default function ChatWindow({
         {/* Circle Button Outside on Right */}
         <PagesButton
           className="msg-composer-action-circle-btn"
-          onClick={inputText.trim() ? handleSend : undefined}
+          onClick={
+            inputText.trim()
+              ? handleSend
+              : () => showWarning("Voice Recording Unavailable", "Voice & media attachments are available in Talent, Client, and Partner messaging portals. You can paste any audio URL here to share it as a clickable link.")
+          }
           title={inputText.trim() ? "Send Message" : "Voice Message"}
         >
           {inputText.trim() ? (

@@ -29,10 +29,51 @@ export function getFullImageUrl(url) {
   if (cleanPath.startsWith("/banners/")) {
     return cleanPath;
   }
+  if (/^\/(bmsuser|bmsadmin|bmsclient|bmspartner)\//.test(cleanPath)) {
+    return import.meta.env.PROD ? `${CLOUD_ORIGIN}${cleanPath}` : cleanPath;
+  }
   if (import.meta.env.PROD) {
     return `${CLOUD_USER_BACKEND}${cleanPath}`;
   }
   return cleanPath;
+}
+
+/**
+ * Splits chat message text into plain text and clickable URL segments.
+ */
+export function splitTextWithUrls(text) {
+  if (!text || typeof text !== "string") return [];
+  const urlRegex = /(https?:\/\/[^\s<>"']+)/gi;
+  const parts = [];
+  let lastIndex = 0;
+  let match;
+  while ((match = urlRegex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push({ type: "text", value: text.slice(lastIndex, match.index) });
+    }
+    let rawUrl = match[0];
+    let trailing = "";
+    while (/[.,!?;:)\]]$/.test(rawUrl)) {
+      trailing = rawUrl.slice(-1) + trailing;
+      rawUrl = rawUrl.slice(0, -1);
+    }
+    parts.push({ type: "url", value: rawUrl });
+    if (trailing) {
+      parts.push({ type: "text", value: trailing });
+    }
+    lastIndex = urlRegex.lastIndex;
+  }
+  if (lastIndex < text.length) {
+    parts.push({ type: "text", value: text.slice(lastIndex) });
+  }
+  return parts;
+}
+
+export function formatDurationSeconds(seconds) {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
 }
 
 const PUBLIC_USER_PORTAL_ORIGIN = "https://userbms.pages.dev";
