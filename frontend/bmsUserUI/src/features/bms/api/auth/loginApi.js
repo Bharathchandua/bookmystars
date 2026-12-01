@@ -1,3 +1,4 @@
+import axios from "axios";
 import apiClient from "../../../../shared/services/axiosConfig";
 import { extractError } from "../apiHelpers";
 import { emitLiveSync } from "../../../../shared/utils/liveSync";
@@ -23,7 +24,27 @@ export async function loginUser(email, password, portal = null) {
     if (portal) {
       payload.portal = portal;
     }
-    const response = await apiClient.post("/auth/login", payload);
+    let response;
+    try {
+      response = await apiClient.post("/auth/login", payload);
+    } catch (primaryErr) {
+      const status = primaryErr?.response?.status;
+      const isNetworkOrProxyErr =
+        primaryErr?.code === "ERR_NETWORK" ||
+        primaryErr?.code === "ECONNABORTED" ||
+        status === 502 ||
+        status === 503 ||
+        status === 504;
+      if (import.meta.env.PROD && isNetworkOrProxyErr) {
+        response = await axios.post(
+          "https://bookmystarsproduct.cloudjiffy.net/bmsuser/api/auth/login",
+          payload,
+          { timeout: 25000, headers: { "Content-Type": "application/json" } }
+        );
+      } else {
+        throw primaryErr;
+      }
+    }
 
     const data = response.data;
 

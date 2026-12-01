@@ -8,10 +8,33 @@ import { logger } from "../utils/logger";
  */
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 25000,
   headers: {
     "Content-Type": "application/json",
   },
 });
+
+const RETRYABLE_METHODS = new Set(["get", "head", "options"]);
+const RETRYABLE_POST_PATHS = ["/auth/login", "/admin/auth/login"];
+
+function isRetryableNetworkFailure(error) {
+  const status = error?.response?.status;
+  const code = error?.code;
+  const method = (error?.config?.method || "get").toLowerCase();
+  const url = String(error?.config?.url || "");
+  const isSafeRetry =
+    RETRYABLE_METHODS.has(method) ||
+    (method === "post" && RETRYABLE_POST_PATHS.some((p) => url.includes(p)));
+  if (!isSafeRetry) return false;
+  return (
+    code === "ERR_NETWORK" ||
+    code === "ECONNABORTED" ||
+    code === "ETIMEDOUT" ||
+    status === 502 ||
+    status === 503 ||
+    status === 504
+  );
+}
 
 // Request interceptor: attach Bearer token and record start time
 apiClient.interceptors.request.use(
@@ -45,7 +68,17 @@ apiClient.interceptors.response.use(
     logger.debug(`[HTTP RES] ${response.status} ${method} ${response.config?.url} (${duration}ms)`);
     return response;
   },
-  (error) => {
+  async (error) => {
+    const config = error?.config;
+    if (config && isRetryableNetworkFailure(error)) {
+      config.__retryCount = (config.__retryCount || 0) + 1;
+      if (config.__retryCount <= 2) {
+        const delayMs = config.__retryCount * 350;
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        return apiClient.request(config);
+      }
+    }
+
     const duration = Date.now() - (error.config?.metadata?.startTime || Date.now());
     const method = error.config?.method?.toUpperCase() || "HTTP";
     const status = error.response?.status || "NET_ERR";

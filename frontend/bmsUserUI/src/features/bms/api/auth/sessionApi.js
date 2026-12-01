@@ -66,7 +66,7 @@ export async function logoutUser() {
   const token = getStoredToken();
   const email = user?.email;
 
-  // 1. Immediately report OFFLINE presence to backend before invalidating credentials
+  // 1. Best-effort OFFLINE presence notice without firing duplicate/malformed beacons
   if (email || token) {
     try {
       const offlineUrl = `${API_BASE_URL}/chat/presence/offline${email ? `?email=${encodeURIComponent(email)}` : ""}`;
@@ -79,10 +79,6 @@ export async function logoutUser() {
         body: JSON.stringify({ email }),
         keepalive: true
       }).catch(() => {});
-
-      if (typeof navigator !== "undefined" && navigator.sendBeacon) {
-        navigator.sendBeacon(offlineUrl);
-      }
     } catch (e) {}
   }
 
