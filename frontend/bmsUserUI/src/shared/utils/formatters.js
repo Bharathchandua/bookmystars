@@ -82,7 +82,14 @@ const PUBLIC_USER_PORTAL_ORIGIN = "https://userbms.pages.dev";
 export function getPublicPortalOrigin() {
   if (typeof window !== "undefined") {
     const { hostname, origin } = window.location;
-    if (hostname && hostname !== "localhost" && hostname !== "127.0.0.1") {
+    const isLocalOrIp =
+      !hostname ||
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "0.0.0.0" ||
+      hostname === "::1" ||
+      /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname);
+    if (!isLocalOrIp && !hostname.includes("clientbms.") && !hostname.includes("partnerbms.")) {
       return origin;
     }
   }
@@ -100,8 +107,8 @@ export function normalizeSharePayload(data) {
   const rewrite = (val) => {
     if (typeof val !== "string") return val;
     return val
-      .replace(/https?:\/\/localhost(:\d+)?/gi, publicOrigin)
-      .replace(/https?%3A%2F%2Flocalhost(%3A\d+)?/gi, encodedPublicOrigin);
+      .replace(/https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?/gi, publicOrigin)
+      .replace(/https?%3A%2F%2F(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(%3A\d+)?/gi, encodedPublicOrigin);
   };
   return {
     ...data,

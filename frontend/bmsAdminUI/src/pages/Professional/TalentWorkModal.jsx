@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { getPublicUserProfile } from "../../features/bms/api/profile/profileApi";
 import { getFullImageUrl } from "../../features/bms/api/media/portfolioApi";
+import { getPublicProfileUrl } from "../../shared/utils/formatters";
 
 function getYoutubeEmbedUrl(url) {
   if (!url) return "";
@@ -460,7 +461,7 @@ export default function TalentWorkModal({ isOpen, onClose, talent, onOpenBooking
           }}
         >
           <a
-            href={`/public-profile/${talent.userId}`}
+            href={getPublicProfileUrl(talent.userId)}
             target="_blank"
             rel="noopener noreferrer"
             style={{

@@ -12,6 +12,7 @@ import { formatRatePackagePrice } from "./RatesTab.jsx";
 import { getStoredUser } from "../../features/bms/api/auth/authApi";
 import { getFullImageUrl } from "../../features/bms/api/media/portfolioApi";
 import { showSuccess, showError, showWarning } from "../../shared/utils/alert";
+import { getPublicProfileUrl } from "../../shared/utils/formatters";
 import ConnectRequestModal from "../Talents/ConnectRequestModal.jsx";
 
 function getYoutubeThumb(url) {
@@ -83,7 +84,8 @@ export default function PublicProfile() {
   }, [userId]);
 
   const handleShare = () => {
-    navigator.clipboard.writeText(window.location.href);
+    const shareLink = getPublicProfileUrl(userId);
+    navigator.clipboard.writeText(shareLink);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };

@@ -10,6 +10,7 @@ import { getPublicUserProfile, requestProfileAccess } from "../../features/bms/a
 import { getStoredUser } from "../../features/bms/api/auth/authApi";
 import { getFullImageUrl } from "../../features/bms/api/media/portfolioApi";
 import { showSuccess, showError, showWarning } from "../../shared/utils/alert";
+import { getPublicProfileUrl } from "../../shared/utils/formatters";
 
 function getYoutubeThumb(url) {
   if (!url) return "";
@@ -68,7 +69,8 @@ export default function PublicProfile() {
   }, [userId]);
 
   const handleShare = () => {
-    navigator.clipboard.writeText(window.location.href);
+    const shareLink = getPublicProfileUrl(userId);
+    navigator.clipboard.writeText(shareLink);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
