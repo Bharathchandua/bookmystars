@@ -55,7 +55,8 @@ export async function deletePortfolioPhoto(id) {
   }
 }
 
-export { getFullImageUrl } from "../../../../shared/utils/formatters";
+import { getFullImageUrl } from "../../../../shared/utils/formatters";
+export { getFullImageUrl };
 
 export const portfolioApi = {
   getMyPortfolio,
