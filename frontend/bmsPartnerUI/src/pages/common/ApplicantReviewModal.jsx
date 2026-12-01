@@ -68,7 +68,7 @@ export default function ApplicantReviewModal({
       );
       showSuccess(
         "Candidate Status Updated",
-        `${applicantName || "Candidate"} has been marked as ${newStatus}.`
+        `${applicantName || "Candidate"} has been marked as ${newStatus === "HIRED" || newStatus === "SELECTED" ? "SELECTED" : newStatus}.`
       );
     } catch (err) {
       console.error("Failed to update applicant status:", err);
@@ -123,7 +123,7 @@ export default function ApplicantReviewModal({
             {applicants.map((app) => {
               const statusStr = (app.status || "APPLIED").toUpperCase();
               const isShortlisted = statusStr === "SHORTLISTED";
-              const isSelected = statusStr === "SELECTED";
+              const isSelected = statusStr === "HIRED" || statusStr === "SELECTED";
               const isRejected = statusStr === "REJECTED";
 
               return (
@@ -155,7 +155,7 @@ export default function ApplicantReviewModal({
                               ? "bg-rose-50 text-rose-700 border border-rose-200"
                               : "bg-blue-50 text-blue-700 border border-blue-200"
                           }`}>
-                            {statusStr}
+                            {isSelected ? "SELECTED" : statusStr}
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-slate-500">
@@ -198,7 +198,7 @@ export default function ApplicantReviewModal({
                       <button
                         type="button"
                         disabled={updatingId === app.id || isSelected}
-                        onClick={() => handleStatusChange(app.id, "SELECTED", app.applicantName)}
+                        onClick={() => handleStatusChange(app.id, "HIRED", app.applicantName)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                           isSelected
                             ? "bg-emerald-100 text-emerald-800 border border-emerald-300"

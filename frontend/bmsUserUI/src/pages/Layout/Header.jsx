@@ -388,7 +388,7 @@ export default function Header({
         statusBg: (a.status === "SHORTLISTED" || a.status === "SELECTED" || a.status === "HIRED") ? "#dcfce7" : "#f3e8ff",
         statusColor: (a.status === "SHORTLISTED" || a.status === "SELECTED" || a.status === "HIRED") ? "#15803d" : "#7e22ce",
         createdAt: a.appliedAt || a.createdAt,
-        isUnread: a.status === "SHORTLISTED" || a.status === "SELECTED"
+        isUnread: a.status === "SHORTLISTED" || a.status === "SELECTED" || a.status === "HIRED"
       });
     });
 

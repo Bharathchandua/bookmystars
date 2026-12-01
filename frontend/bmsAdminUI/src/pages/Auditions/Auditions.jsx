@@ -156,9 +156,10 @@ export default function Auditions() {
     try {
       setUpdatingAction(true);
       await updateApplicantStatus(appId, newStatus);
+      const displayStatus = (newStatus === "HIRED" || newStatus === "SELECTED") ? "Selected" : newStatus;
       showSuccess(
         "Status Updated",
-        `Applicant has been marked as ${newStatus}.`
+        `Applicant has been marked as ${displayStatus}.`
       );
       setSelectedCandidate(null);
       loadData();
@@ -229,7 +230,7 @@ export default function Auditions() {
       } else if (selectedStatus === "Shortlisted") {
         list = list.filter(item => item.status === "SHORTLISTED");
       } else if (selectedStatus === "Selected / Accepted") {
-        list = list.filter(item => item.status === "SELECTED");
+        list = list.filter(item => item.status === "HIRED" || item.status === "SELECTED");
       } else if (selectedStatus === "Declined / Rejected") {
         list = list.filter(item => item.status === "REJECTED");
       }
@@ -250,7 +251,7 @@ export default function Auditions() {
       let statusLabel = "Submitted";
       if (app.status === "UNDER_REVIEW") statusLabel = "Under Review";
       else if (app.status === "SHORTLISTED") statusLabel = "Shortlisted";
-      else if (app.status === "SELECTED") statusLabel = "Selected";
+      else if (app.status === "HIRED" || app.status === "SELECTED") statusLabel = "Selected";
       else if (app.status === "REJECTED") statusLabel = "Declined";
 
       const matchedPost = publicCastings.find(c => c.id === app.castingCallId) || myCastingCalls.find(c => c.id === app.castingCallId);
@@ -271,7 +272,7 @@ export default function Auditions() {
         history: [
           { title: "Application Submitted to Director", date: app.appliedAt ? new Date(app.appliedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Submitted", done: true },
           { title: "Candidate Profile & Portfolio Inspected", date: app.status !== "APPLIED" ? "Reviewed" : "Pending", done: app.status !== "APPLIED" },
-          { title: `Application Status: ${statusLabel}`, date: app.updatedAt ? new Date(app.updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Ongoing", done: app.status === "SHORTLISTED" || app.status === "SELECTED" }
+          { title: `Application Status: ${statusLabel}`, date: app.updatedAt ? new Date(app.updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Ongoing", done: app.status === "SHORTLISTED" || app.status === "HIRED" || app.status === "SELECTED" }
         ],
         raw: app
       };
@@ -298,7 +299,7 @@ export default function Auditions() {
   const auditionInvitesCount = auditionInvites.length;
   const applicationsSentCount = myApplications.length;
   const callbacksCount = receivedApplicants.filter(a => a.status === "SHORTLISTED").length + myApplications.filter(a => a.status === "SHORTLISTED").length;
-  const bookingsCount = auditionInvites.filter(b => b.status === "ACCEPTED").length + receivedApplicants.filter(a => a.status === "SELECTED").length;
+  const bookingsCount = auditionInvites.filter(b => b.status === "ACCEPTED").length + receivedApplicants.filter(a => a.status === "HIRED" || a.status === "SELECTED").length;
 
   // Header extras upload button (preserving original layout)
   const headerExtrasNode = (
@@ -697,20 +698,20 @@ export default function Auditions() {
                               padding: "2px 8px",
                               borderRadius: "6px",
                               background:
-                                item.status === "SELECTED" ? "#f0fdf4" :
+                                (item.status === "HIRED" || item.status === "SELECTED") ? "#f0fdf4" :
                                 item.status === "SHORTLISTED" ? "#fefce8" :
                                 item.status === "REJECTED" ? "#fef2f2" : "#f1f5f9",
                               color:
-                                item.status === "SELECTED" ? "#16a34a" :
+                                (item.status === "HIRED" || item.status === "SELECTED") ? "#16a34a" :
                                 item.status === "SHORTLISTED" ? "#ca8a04" :
                                 item.status === "REJECTED" ? "#dc2626" : "#475569",
                               border: `1px solid ${
-                                item.status === "SELECTED" ? "#bbf7d0" :
+                                (item.status === "HIRED" || item.status === "SELECTED") ? "#bbf7d0" :
                                 item.status === "SHORTLISTED" ? "#fef08a" :
                                 item.status === "REJECTED" ? "#fecaca" : "#cbd5e1"
                               }`
                             }}>
-                              {item.status || "APPLIED"}
+                              {(item.status === "HIRED" || item.status === "SELECTED") ? "SELECTED" : (item.status || "APPLIED")}
                             </span>
 
                             <PagesButton
@@ -1028,7 +1029,7 @@ export default function Auditions() {
                   </PagesButton>
 
                   <PagesButton
-                    onClick={() => handleUpdateApplicantStatus(selectedCandidate.id, "SELECTED")}
+                    onClick={() => handleUpdateApplicantStatus(selectedCandidate.id, "HIRED")}
                     disabled={updatingAction}
                     className="ac-solid-btn"
                     style={{

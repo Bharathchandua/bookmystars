@@ -15,8 +15,9 @@ export async function getApplicantsForCasting(castingCallId) {
 }
 
 export async function updateApplicantStatus(applicationId, status) {
+  const normalizedStatus = String(status || "").toUpperCase() === "SELECTED" ? "HIRED" : status;
   try {
-    const response = await apiClient.put(`/professional/applications/${applicationId}/status?status=${status}`);
+    const response = await apiClient.put(`/professional/applications/${applicationId}/status?status=${encodeURIComponent(normalizedStatus)}`);
     return response.data;
   } catch (err) {
     throw new Error(extractError(err, "Failed to update applicant status"));

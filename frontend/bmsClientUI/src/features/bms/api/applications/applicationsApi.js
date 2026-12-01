@@ -1,4 +1,5 @@
 import apiClient from "../../../../shared/services/axiosConfig";
+import { extractError } from "../apiHelpers";
 
 export async function getReceivedApplications() {
   try {
@@ -21,8 +22,13 @@ export async function getApplicantsForBrief(briefId) {
 }
 
 export async function updateApplicationStatus(applicationId, status) {
-  const response = await apiClient.put(`/professional/applications/${applicationId}/status?status=${status}`);
-  return response.data;
+  const normalizedStatus = String(status || "").toUpperCase() === "SELECTED" ? "HIRED" : status;
+  try {
+    const response = await apiClient.put(`/professional/applications/${applicationId}/status?status=${encodeURIComponent(normalizedStatus)}`);
+    return response.data;
+  } catch (err) {
+    throw new Error(extractError(err, "Failed to update candidate status"));
+  }
 }
 
 export const applicationsApi = {

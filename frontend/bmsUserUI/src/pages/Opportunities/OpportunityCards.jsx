@@ -237,13 +237,13 @@ function OpportunityListCard({ opp, onOpen, onUpdateBookingStatus, onOpenCompany
             <span style={{
               fontSize: "11px",
               fontWeight: "800",
-              color: opp.applicationStatus === "SHORTLISTED" ? "#16a34a" : opp.applicationStatus === "SELECTED" ? "#be185d" : opp.applicationStatus === "REJECTED" ? "#dc2626" : "#d97706",
-              background: opp.applicationStatus === "SHORTLISTED" ? "#dcfce7" : opp.applicationStatus === "SELECTED" ? "#fce7f3" : opp.applicationStatus === "REJECTED" ? "#fee2e2" : "#fef3c7",
-              border: `1px solid ${opp.applicationStatus === "SHORTLISTED" ? "#bbf7d0" : opp.applicationStatus === "SELECTED" ? "#fbcfe8" : opp.applicationStatus === "REJECTED" ? "#fecaca" : "#fde68a"}`,
+              color: opp.applicationStatus === "SHORTLISTED" ? "#16a34a" : (opp.applicationStatus === "HIRED" || opp.applicationStatus === "SELECTED") ? "#be185d" : opp.applicationStatus === "REJECTED" ? "#dc2626" : "#d97706",
+              background: opp.applicationStatus === "SHORTLISTED" ? "#dcfce7" : (opp.applicationStatus === "HIRED" || opp.applicationStatus === "SELECTED") ? "#fce7f3" : opp.applicationStatus === "REJECTED" ? "#fee2e2" : "#fef3c7",
+              border: `1px solid ${opp.applicationStatus === "SHORTLISTED" ? "#bbf7d0" : (opp.applicationStatus === "HIRED" || opp.applicationStatus === "SELECTED") ? "#fbcfe8" : opp.applicationStatus === "REJECTED" ? "#fecaca" : "#fde68a"}`,
               padding: "2px 8px",
               borderRadius: "6px"
             }}>
-              {opp.applicationStatus === "SHORTLISTED" ? "⭐ Shortlisted" : opp.applicationStatus === "SELECTED" ? "🎉 Selected" : opp.applicationStatus === "REJECTED" ? "❌ Declined" : "⏳ Application In Review"}
+              {opp.applicationStatus === "SHORTLISTED" ? "⭐ Shortlisted" : (opp.applicationStatus === "HIRED" || opp.applicationStatus === "SELECTED") ? "🎉 Selected" : opp.applicationStatus === "REJECTED" ? "❌ Declined" : "⏳ Application In Review"}
             </span>
           ) : (
             <>
@@ -727,13 +727,13 @@ function OpportunityGridCard({ opp, onOpen, onUpdateBookingStatus, onOpenCompany
             <span style={{
               fontSize: "10px",
               fontWeight: "800",
-              color: opp.applicationStatus === "SHORTLISTED" ? "#16a34a" : opp.applicationStatus === "SELECTED" ? "#be185d" : opp.applicationStatus === "REJECTED" ? "#dc2626" : "#d97706",
-              background: opp.applicationStatus === "SHORTLISTED" ? "#dcfce7" : opp.applicationStatus === "SELECTED" ? "#fce7f3" : opp.applicationStatus === "REJECTED" ? "#fee2e2" : "#fef3c7",
-              border: `1px solid ${opp.applicationStatus === "SHORTLISTED" ? "#bbf7d0" : opp.applicationStatus === "SELECTED" ? "#fbcfe8" : opp.applicationStatus === "REJECTED" ? "#fecaca" : "#fde68a"}`,
+              color: opp.applicationStatus === "SHORTLISTED" ? "#16a34a" : (opp.applicationStatus === "HIRED" || opp.applicationStatus === "SELECTED") ? "#be185d" : opp.applicationStatus === "REJECTED" ? "#dc2626" : "#d97706",
+              background: opp.applicationStatus === "SHORTLISTED" ? "#dcfce7" : (opp.applicationStatus === "HIRED" || opp.applicationStatus === "SELECTED") ? "#fce7f3" : opp.applicationStatus === "REJECTED" ? "#fee2e2" : "#fef3c7",
+              border: `1px solid ${opp.applicationStatus === "SHORTLISTED" ? "#bbf7d0" : (opp.applicationStatus === "HIRED" || opp.applicationStatus === "SELECTED") ? "#fbcfe8" : opp.applicationStatus === "REJECTED" ? "#fecaca" : "#fde68a"}`,
               padding: "2px 6px",
               borderRadius: "5px"
             }}>
-              {opp.applicationStatus === "SHORTLISTED" ? "⭐ Shortlisted" : opp.applicationStatus === "SELECTED" ? "🎉 Selected" : opp.applicationStatus === "REJECTED" ? "❌ Declined" : "⏳ In Review"}
+              {opp.applicationStatus === "SHORTLISTED" ? "⭐ Shortlisted" : (opp.applicationStatus === "HIRED" || opp.applicationStatus === "SELECTED") ? "🎉 Selected" : opp.applicationStatus === "REJECTED" ? "❌ Declined" : "⏳ In Review"}
             </span>
           ) : null}
         </div>

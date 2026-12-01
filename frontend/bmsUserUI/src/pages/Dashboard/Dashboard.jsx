@@ -806,8 +806,8 @@ export default function Dashboard() {
               production: app.characterRoleName ? `Role: ${app.characterRoleName}` : "Casting Call",
               time: "Audition Application",
               location: "Production Studio",
-              status: app.status || "In Review",
-              statusClass: (app.status === "SHORTLISTED" || app.status === "SELECTED") ? "status-confirmed" : "status-pending"
+              status: (app.status === "HIRED" || app.status === "SELECTED") ? "Selected" : (app.status || "In Review"),
+              statusClass: (app.status === "SHORTLISTED" || app.status === "HIRED" || app.status === "SELECTED") ? "status-confirmed" : "status-pending"
             };
           }));
         } else {
