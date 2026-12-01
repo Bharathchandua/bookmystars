@@ -35,6 +35,7 @@ import {
   confirmDelete,
   showWarning
 } from "../../shared/utils/alert";
+import { getPublicProfileUrl } from "../../shared/utils/formatters";
 import {
   MapPin,
   Languages,
@@ -1699,7 +1700,7 @@ export default function Dashboard() {
                       <button
                         type="button"
                         onClick={() => {
-                          const shareUrl = window.location.origin + `/public-profile/${storedUser?.userId || profile.id || 7}`;
+                          const shareUrl = getPublicProfileUrl(storedUser?.userId || profile.id || 7);
                           const msg = encodeURIComponent(`Check out ${profile.name}'s cinema profile on BookMyStars: ${shareUrl}`);
                           window.open(`https://api.whatsapp.com/send?text=${msg}`, "_blank", "noopener,noreferrer");
                         }}
@@ -1726,7 +1727,7 @@ export default function Dashboard() {
                       <button
                         type="button"
                         onClick={() => {
-                          const shareUrl = window.location.origin + `/public-profile/${storedUser?.userId || profile.id || 7}`;
+                          const shareUrl = getPublicProfileUrl(storedUser?.userId || profile.id || 7);
                           const text = encodeURIComponent(`Check out ${profile.name}'s cinema profile on BookMyStars!`);
                           window.open(`https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${text}`, "_blank", "noopener,noreferrer");
                         }}
@@ -1753,7 +1754,7 @@ export default function Dashboard() {
                       <button
                         type="button"
                         onClick={() => {
-                          const shareUrl = window.location.origin + `/public-profile/${storedUser?.userId || profile.id || 7}`;
+                          const shareUrl = getPublicProfileUrl(storedUser?.userId || profile.id || 7);
                           const subject = encodeURIComponent(`${profile.name} - Cinema Portfolio on BookMyStars`);
                           const body = encodeURIComponent(`Hi,\n\nExplore ${profile.name}'s cinema profile on BookMyStars:\n${shareUrl}`);
                           window.location.href = `mailto:?subject=${subject}&body=${body}`;
@@ -2041,7 +2042,7 @@ export default function Dashboard() {
                     <PagesButton
                       className="db-action-item-btn"
                       onClick={() => {
-                        const url = window.location.origin + `/public-profile/${storedUser?.userId || profile.id || 7}`;
+                        const url = getPublicProfileUrl(storedUser?.userId || profile.id || 7);
                         if (navigator.clipboard) {
                           navigator.clipboard.writeText(url);
                           showSuccess("Link Copied!", "Public profile link copied to clipboard.");

@@ -35,6 +35,43 @@ export function getFullImageUrl(url) {
   return cleanPath;
 }
 
+const PUBLIC_USER_PORTAL_ORIGIN = "https://userbms.pages.dev";
+
+export function getPublicPortalOrigin() {
+  if (typeof window !== "undefined") {
+    const { hostname, origin } = window.location;
+    if (hostname && hostname !== "localhost" && hostname !== "127.0.0.1") {
+      return origin;
+    }
+  }
+  return PUBLIC_USER_PORTAL_ORIGIN;
+}
+
+export function getPublicProfileUrl(userId) {
+  return `${getPublicPortalOrigin()}/public-profile/${userId}`;
+}
+
+export function normalizeSharePayload(data) {
+  if (!data || typeof data !== "object") return data;
+  const publicOrigin = getPublicPortalOrigin();
+  const encodedPublicOrigin = encodeURIComponent(publicOrigin);
+  const rewrite = (val) => {
+    if (typeof val !== "string") return val;
+    return val
+      .replace(/https?:\/\/localhost(:\d+)?/gi, publicOrigin)
+      .replace(/https?%3A%2F%2Flocalhost(%3A\d+)?/gi, encodedPublicOrigin);
+  };
+  return {
+    ...data,
+    shareUrl: rewrite(data.shareUrl),
+    whatsappUrl: rewrite(data.whatsappUrl),
+    emailBody: rewrite(data.emailBody),
+    emailUrl: rewrite(data.emailUrl),
+    gmailUrl: rewrite(data.gmailUrl),
+    outlookUrl: rewrite(data.outlookUrl),
+  };
+}
+
 export function calculateAge(dob) {
   if (!dob) return null;
   const birth = new Date(dob);

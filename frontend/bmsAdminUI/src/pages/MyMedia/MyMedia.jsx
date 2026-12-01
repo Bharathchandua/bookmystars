@@ -37,6 +37,7 @@ import {
   confirmDelete,
   showWarning
 } from "../../shared/utils/alert";
+import { getPublicProfileUrl } from "../../shared/utils/formatters";
 
 /* ══════════════════════════════════════════
    STORAGE OVERVIEW – sub-component
@@ -497,7 +498,7 @@ export default function MyMedia() {
   const fAudios = audios.filter(a => a.title.toLowerCase().includes(searchQuery.toLowerCase()));
   const fDocs   = documents.filter(d => d.title.toLowerCase().includes(searchQuery.toLowerCase()));
 
-  const publicProfileUrl = shareData?.shareUrl || `${window.location.origin}/public-profile/${userId}`;
+  const publicProfileUrl = shareData?.shareUrl || getPublicProfileUrl(userId);
 
   const handleOpenMailto = (e) => {
     e.preventDefault();

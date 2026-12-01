@@ -28,9 +28,11 @@ public class ProfileController {
     @Operation(summary = "Generate shareable portfolio profile links for WhatsApp, Email, LinkedIn, etc.")
     public ResponseEntity<ShareResponse> getShareProfile(
             Authentication authentication,
-            @RequestHeader(value = "Origin", required = false) String origin) {
+            @RequestParam(value = "origin", required = false) String originParam,
+            @RequestHeader(value = "Origin", required = false) String originHeader) {
         String email = authentication.getName();
-        return ResponseEntity.ok(profileService.getShareProfileInfo(email, origin));
+        String resolvedOrigin = (originParam != null && !originParam.isBlank()) ? originParam : originHeader;
+        return ResponseEntity.ok(profileService.getShareProfileInfo(email, resolvedOrigin));
     }
 
     @GetMapping("/public/{userId}")

@@ -37,6 +37,7 @@ import {
   confirmDelete,
   showWarning
 } from "../../shared/utils/alert";
+import { getPublicProfileUrl } from "../../shared/utils/formatters";
 import {
   MapPin,
   Languages,
@@ -1865,7 +1866,7 @@ export default function Dashboard() {
                         type="button"
                         onClick={() => {
                           const targetId = storedUser?.id || storedUser?.userId || profile.id || 7;
-                          const shareUrl = `${window.location.origin}/public-profile/${targetId}`;
+                          const shareUrl = getPublicProfileUrl(targetId);
                           if (navigator.clipboard) {
                             navigator.clipboard.writeText(shareUrl);
                           }
@@ -1898,7 +1899,7 @@ export default function Dashboard() {
                         type="button"
                         onClick={() => {
                           const targetId = storedUser?.id || storedUser?.userId || profile.id || 7;
-                          const shareUrl = `${window.location.origin}/public-profile/${targetId}`;
+                          const shareUrl = getPublicProfileUrl(targetId);
                           const talentName = profile.name || storedUser?.fullName || "Talent";
                           const msg = encodeURIComponent(`Check out ${talentName}'s cinema profile on BookMyStars: ${shareUrl}`);
                           if (navigator.clipboard) {
@@ -1931,7 +1932,7 @@ export default function Dashboard() {
                         type="button"
                         onClick={() => {
                           const targetId = storedUser?.id || storedUser?.userId || profile.id || 7;
-                          const shareUrl = `${window.location.origin}/public-profile/${targetId}`;
+                          const shareUrl = getPublicProfileUrl(targetId);
                           const talentName = profile.name || storedUser?.fullName || "Talent";
                           const shareMsg = `Check out ${talentName}'s cinema profile on BookMyStars:\n${shareUrl}`;
                           if (navigator.clipboard) {
@@ -1977,7 +1978,7 @@ export default function Dashboard() {
                         type="button"
                         onClick={() => {
                           const targetId = storedUser?.id || storedUser?.userId || profile.id || 7;
-                          const shareUrl = `${window.location.origin}/public-profile/${targetId}`;
+                          const shareUrl = getPublicProfileUrl(targetId);
                           const talentName = profile.name || storedUser?.fullName || "Talent";
                           const subject = encodeURIComponent(`${talentName} - Cinema Portfolio on BookMyStars`);
                           const body = encodeURIComponent(`Hi,\n\nExplore ${talentName}'s cinema profile and showreels on BookMyStars:\n${shareUrl}`);
@@ -2301,7 +2302,7 @@ export default function Dashboard() {
                       <PagesButton
                         className="db-action-item-btn"
                         onClick={() => {
-                          const url = window.location.origin + `/public-profile/${storedUser?.userId || profile.id || 7}`;
+                          const url = getPublicProfileUrl(storedUser?.userId || profile.id || 7);
                           if (navigator.clipboard) {
                             navigator.clipboard.writeText(url);
                             showSuccess("Link Copied!", "Public profile link copied to clipboard.");

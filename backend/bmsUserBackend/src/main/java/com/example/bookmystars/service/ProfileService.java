@@ -35,7 +35,10 @@ public class ProfileService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        String baseUrl = (origin != null && !origin.isBlank()) ? origin : "http://localhost:5173";
+        String baseUrl = (origin != null && !origin.isBlank()
+                && !origin.contains("localhost") && !origin.contains("127.0.0.1"))
+                ? origin.replaceAll("/+$", "")
+                : "https://userbms.pages.dev";
         String shareUrl = baseUrl + "/public-profile/" + user.getId();
         String shareCode = "BMS-" + user.getId();
 

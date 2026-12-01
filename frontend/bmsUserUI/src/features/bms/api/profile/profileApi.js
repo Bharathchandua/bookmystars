@@ -1,6 +1,7 @@
 import apiClient from "../../../../shared/services/axiosConfig";
 import { extractError } from "../apiHelpers";
 import { getStoredUser } from "../auth/authApi";
+import { getPublicPortalOrigin, normalizeSharePayload } from "../../../../shared/utils/formatters";
 import {
   updateProfilePrivacy,
   updateProfileAvailability,
@@ -101,8 +102,11 @@ export async function getPublicUserProfile(userId, viewerEmail) {
  */
 export async function getShareProfileData() {
   try {
-    const response = await apiClient.get("/profile/share");
-    return response.data;
+    const publicOrigin = getPublicPortalOrigin();
+    const response = await apiClient.get("/profile/share", {
+      params: { origin: publicOrigin },
+    });
+    return normalizeSharePayload(response.data);
   } catch (err) {
     throw new Error(extractError(err, "Failed to load share data"));
   }

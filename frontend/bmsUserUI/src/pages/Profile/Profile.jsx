@@ -50,6 +50,7 @@ import {
   confirmDelete,
   showWarning
 } from "../../shared/utils/alert";
+import { getPublicProfileUrl } from "../../shared/utils/formatters";
 
 const TABS = ["Overview", "Portfolio", "Work Experience", "Measurements", "Videos", "Reviews", "Availability", "Rates"];
 
@@ -1472,7 +1473,7 @@ export default function Profile() {
   const handleOpenMailto = (e) => {
     e.preventDefault();
     const subject = shareData?.emailSubject || `Official Talent Portfolio - ${profile.fullName} (${shareData?.shareCode || `BMS-${storedUser?.userId || profile.id || 7}`})`;
-    const body = shareData?.emailBody || `Dear Casting Director / Production Team,\r\n\r\nI am pleased to share my official talent profile on Book My Stars:\r\n${shareData?.shareUrl || `${window.location.origin}/public-profile/${storedUser?.userId || profile.id || 7}`}\r\n\r\nWarm regards,\r\n${profile.fullName}`;
+    const body = shareData?.emailBody || `Dear Casting Director / Production Team,\r\n\r\nI am pleased to share my official talent profile on Book My Stars:\r\n${shareData?.shareUrl || getPublicProfileUrl(storedUser?.userId || profile.id || 7)}\r\n\r\nWarm regards,\r\n${profile.fullName}`;
     const mailto = shareData?.emailUrl || `mailto:?subject=${encodeURIComponent(subject).replace(/\+/g, "%20")}&body=${encodeURIComponent(body).replace(/\+/g, "%20")}`;
 
     try {
@@ -2477,7 +2478,7 @@ export default function Profile() {
                 <input
                   type="text"
                   readOnly
-                  value={shareData?.shareUrl || `${window.location.origin}/public-profile/${storedUser?.userId || profile.id || 7}`}
+                  value={shareData?.shareUrl || getPublicProfileUrl(storedUser?.userId || profile.id || 7)}
                   style={{
                     flex: 1,
                     padding: "10px 12px",
@@ -2492,7 +2493,7 @@ export default function Profile() {
                 <button
                   type="button"
                   onClick={() => {
-                    const link = shareData?.shareUrl || `${window.location.origin}/public-profile/${storedUser?.userId || profile.id || 7}`;
+                    const link = shareData?.shareUrl || getPublicProfileUrl(storedUser?.userId || profile.id || 7);
                     navigator.clipboard.writeText(link);
                     setShareCopied(true);
                     setTimeout(() => setShareCopied(false), 2500);
@@ -2515,7 +2516,7 @@ export default function Profile() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "8px" }}>
                 <a
-                  href={shareData?.whatsappUrl || `https://api.whatsapp.com/send?text=${encodeURIComponent(`Official Talent & Casting Profile: ${profile.fullName}\n\nDear Casting Director / Production Team,\n\nPlease review my verified talent portfolio, showreels, and physical attributes on Book My Stars:\n${shareData?.shareUrl || `${window.location.origin}/public-profile/${storedUser?.userId || profile.id || 7}`}\n\nTalent ID: ${shareData?.shareCode || `BMS-${storedUser?.userId || profile.id || 7}`}\nAvailable for casting calls, commercials, fashion shoots, and feature productions.`)}`}
+                  href={shareData?.whatsappUrl || `https://api.whatsapp.com/send?text=${encodeURIComponent(`Official Talent & Casting Profile: ${profile.fullName}\n\nDear Casting Director / Production Team,\n\nPlease review my verified talent portfolio, showreels, and physical attributes on Book My Stars:\n${shareData?.shareUrl || getPublicProfileUrl(storedUser?.userId || profile.id || 7)}\n\nTalent ID: ${shareData?.shareCode || `BMS-${storedUser?.userId || profile.id || 7}`}\nAvailable for casting calls, commercials, fashion shoots, and feature productions.`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
@@ -2536,7 +2537,7 @@ export default function Profile() {
                   WhatsApp
                 </a>
                 <a
-                  href={shareData?.gmailUrl || `https://mail.google.com/mail/?view=cm&fs=1&tf=1&su=${encodeURIComponent(`Official Talent Portfolio - ${profile.fullName} (${shareData?.shareCode || `BMS-${storedUser?.userId || profile.id || 7}`})`).replace(/\+/g, "%20")}&body=${encodeURIComponent(`Dear Casting Director / Production Team,\r\n\r\nI am pleased to share my official talent profile and portfolio on Book My Stars:\r\n\r\nProfile & Showreels: ${shareData?.shareUrl || `${window.location.origin}/public-profile/${storedUser?.userId || profile.id || 7}`}\r\nTalent ID: ${shareData?.shareCode || `BMS-${storedUser?.userId || profile.id || 7}`}\r\n\r\nAvailable for casting calls, commercial campaigns, fashion shoots, and feature productions.\r\n\r\nWarm regards,\r\n${profile.fullName}`).replace(/\+/g, "%20")}`}
+                  href={shareData?.gmailUrl || `https://mail.google.com/mail/?view=cm&fs=1&tf=1&su=${encodeURIComponent(`Official Talent Portfolio - ${profile.fullName} (${shareData?.shareCode || `BMS-${storedUser?.userId || profile.id || 7}`})`).replace(/\+/g, "%20")}&body=${encodeURIComponent(`Dear Casting Director / Production Team,\r\n\r\nI am pleased to share my official talent profile and portfolio on Book My Stars:\r\n\r\nProfile & Showreels: ${shareData?.shareUrl || getPublicProfileUrl(storedUser?.userId || profile.id || 7)}\r\nTalent ID: ${shareData?.shareCode || `BMS-${storedUser?.userId || profile.id || 7}`}\r\n\r\nAvailable for casting calls, commercial campaigns, fashion shoots, and feature productions.\r\n\r\nWarm regards,\r\n${profile.fullName}`).replace(/\+/g, "%20")}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
@@ -2560,7 +2561,7 @@ export default function Profile() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "12px" }}>
                 <a
-                  href={shareData?.outlookUrl || `https://outlook.live.com/mail/0/deeplink/compose?subject=${encodeURIComponent(`Official Talent Portfolio - ${profile.fullName} (${shareData?.shareCode || `BMS-${storedUser?.userId || profile.id || 7}`})`).replace(/\+/g, "%20")}&body=${encodeURIComponent(`Dear Casting Director / Production Team,\r\n\r\nI am pleased to share my official talent profile and portfolio on Book My Stars:\r\n\r\nProfile & Showreels: ${shareData?.shareUrl || `${window.location.origin}/public-profile/${storedUser?.userId || profile.id || 7}`}\r\nTalent ID: ${shareData?.shareCode || `BMS-${storedUser?.userId || profile.id || 7}`}\r\n\r\nAvailable for casting calls, commercial campaigns, fashion shoots, and feature productions.\r\n\r\nWarm regards,\r\n${profile.fullName}`).replace(/\+/g, "%20")}`}
+                  href={shareData?.outlookUrl || `https://outlook.live.com/mail/0/deeplink/compose?subject=${encodeURIComponent(`Official Talent Portfolio - ${profile.fullName} (${shareData?.shareCode || `BMS-${storedUser?.userId || profile.id || 7}`})`).replace(/\+/g, "%20")}&body=${encodeURIComponent(`Dear Casting Director / Production Team,\r\n\r\nI am pleased to share my official talent profile and portfolio on Book My Stars:\r\n\r\nProfile & Showreels: ${shareData?.shareUrl || getPublicProfileUrl(storedUser?.userId || profile.id || 7)}\r\nTalent ID: ${shareData?.shareCode || `BMS-${storedUser?.userId || profile.id || 7}`}\r\n\r\nAvailable for casting calls, commercial campaigns, fashion shoots, and feature productions.\r\n\r\nWarm regards,\r\n${profile.fullName}`).replace(/\+/g, "%20")}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
@@ -2604,7 +2605,7 @@ export default function Profile() {
               </div>
 
               <a
-                href={shareData?.shareUrl || `${window.location.origin}/public-profile/${storedUser?.userId || profile.id || 7}`}
+                href={shareData?.shareUrl || getPublicProfileUrl(storedUser?.userId || profile.id || 7)}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{
