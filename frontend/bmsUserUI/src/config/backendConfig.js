@@ -4,14 +4,24 @@
  */
 export const BACKEND_ENV = 'local'; // 'local' | 'cloud'
 
+const DIRECT_CLOUD_ORIGIN = 'https://bookmystarsproduct.cloudjiffy.net';
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+// In hosted production (*.pages.dev / custom domain), route through same-origin Cloudflare Pages
+// edge proxy (_worker.js) so client ISP/DNS/TLS-renegotiation quirks never block backend access.
+export const CLOUD_ORIGIN =
+  isLocalHost || typeof window === 'undefined' ? DIRECT_CLOUD_ORIGIN : window.location.origin;
+
 export const BACKENDS = {
   local: {
     users: 'http://localhost:8080',
     admin: 'http://localhost:8081',
   },
   cloud: {
-    users: 'https://bookmystarsproduct.cloudjiffy.net/bmsuser',
-    admin: 'https://bookmystarsproduct.cloudjiffy.net/bmsadmin',
+    users: `${CLOUD_ORIGIN}/bmsuser`,
+    admin: `${CLOUD_ORIGIN}/bmsadmin`,
   },
 };
 

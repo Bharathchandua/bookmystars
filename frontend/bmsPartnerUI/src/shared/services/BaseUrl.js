@@ -3,13 +3,21 @@
  */
 export const BACKEND_ENV = 'local'; // 'local' | 'cloud'
 
+const DIRECT_CLOUD_ORIGIN = 'https://bookmystarsproduct.cloudjiffy.net';
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+export const CLOUD_ORIGIN =
+  isLocalHost || typeof window === 'undefined' ? DIRECT_CLOUD_ORIGIN : window.location.origin;
+
 export const BACKENDS = {
   local: {
     partner: 'http://localhost:8083',
     userUi: 'http://localhost:5173',
   },
   cloud: {
-    partner: 'https://bookmystarsproduct.cloudjiffy.net/bmspartner',
+    partner: `${CLOUD_ORIGIN}/bmspartner`,
     userUi: 'https://userbms.pages.dev',
   },
 };

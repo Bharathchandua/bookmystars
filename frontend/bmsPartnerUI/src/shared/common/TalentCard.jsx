@@ -9,6 +9,7 @@ import {
   Send,
   MessageSquare
 } from "lucide-react";
+import { CLOUD_ORIGIN } from "../services/BaseUrl";
 
 const FALLBACK_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80";
 
@@ -53,9 +54,9 @@ export default function TalentCard({
           className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
           onError={(e) => {
             e.currentTarget.onerror = null;
-            if (talent.rawPhotoPath && !e.currentTarget.src.includes("cloudjiffy.net")) {
+            if (talent.rawPhotoPath && !e.currentTarget.src.includes("/bmsuser")) {
               const clean = talent.rawPhotoPath.startsWith("/") ? talent.rawPhotoPath : `/${talent.rawPhotoPath}`;
-              e.currentTarget.src = `https://bookmystarsproduct.cloudjiffy.net/bmsuser${clean}`;
+              e.currentTarget.src = `${CLOUD_ORIGIN}/bmsuser${clean}`;
               return;
             }
             e.currentTarget.src = talent.fallbackImage || FALLBACK_AVATAR;

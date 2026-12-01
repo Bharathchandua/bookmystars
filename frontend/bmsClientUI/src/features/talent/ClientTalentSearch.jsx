@@ -34,30 +34,10 @@ import { showSuccess } from "../../shared/utils/alert";
 import { talentsApi } from "../../features/bms/api/talents/talentsApi";
 import { getStoredUser } from "../../features/bms/api/auth/authApi";
 import BookingRequestModal from "../bookings/BookingRequestModal";
-
-const CLOUD_USER_BACKEND = "https://bookmystarsproduct.cloudjiffy.net/bmsuser";
-const LOCAL_USER_BACKEND = "http://localhost:8080";
+import { getFullImageUrl } from "../../shared/utils/formatters";
 
 function resolvePhotoUrl(path) {
-  if (!path) return null;
-  if (typeof path !== "string") {
-    if (path.photoUrl) path = path.photoUrl;
-    else if (path.imageUrl) path = path.imageUrl;
-    else if (path.url) path = path.url;
-    else return null;
-  }
-  if (path.startsWith("data:") || path.startsWith("blob:")) return path;
-  if (path.startsWith("http://") || path.startsWith("https://")) {
-    if (import.meta.env.PROD && path.includes("localhost")) {
-      return path.replace(/https?:\/\/localhost(:\d+)?/, CLOUD_USER_BACKEND);
-    }
-    return path;
-  }
-  const cleanPath = path.startsWith("/") ? path : `/${path}`;
-  if (import.meta.env.PROD) {
-    return `${CLOUD_USER_BACKEND}${cleanPath}`;
-  }
-  return `${LOCAL_USER_BACKEND}${cleanPath}`;
+  return getFullImageUrl(path) || null;
 }
 
 const DEFAULT_AVATARS = [

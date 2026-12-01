@@ -5,7 +5,14 @@ if (typeof window !== "undefined" && typeof window.global === "undefined") {
 import { Client } from "@stomp/stompjs";
 import SockJS from "sockjs-client";
 
-const CLOUD_WS_URL = "https://bookmystarsproduct.cloudjiffy.net/bmsuser/ws";
+const isLocalHost =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
+const CLOUD_WS_URL =
+  isLocalHost || typeof window === "undefined"
+    ? "https://bookmystarsproduct.cloudjiffy.net/bmsuser/ws"
+    : `${window.location.origin}/bmsuser/ws`;
 
 class ChatSocketService {
   constructor() {

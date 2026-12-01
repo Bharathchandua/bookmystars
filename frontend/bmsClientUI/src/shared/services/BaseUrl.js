@@ -3,6 +3,14 @@
  */
 export const BACKEND_ENV = 'local'; // 'local' | 'cloud'
 
+const DIRECT_CLOUD_ORIGIN = 'https://bookmystarsproduct.cloudjiffy.net';
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+export const CLOUD_ORIGIN =
+  isLocalHost || typeof window === 'undefined' ? DIRECT_CLOUD_ORIGIN : window.location.origin;
+
 export const BACKENDS = {
   local: {
     client: 'http://localhost:8084',
@@ -10,8 +18,8 @@ export const BACKENDS = {
     userUi: 'http://localhost:5173',
   },
   cloud: {
-    client: 'https://bookmystarsproduct.cloudjiffy.net/bmsclient',
-    users: 'https://bookmystarsproduct.cloudjiffy.net/bmsuser',
+    client: `${CLOUD_ORIGIN}/bmsclient`,
+    users: `${CLOUD_ORIGIN}/bmsuser`,
     userUi: 'https://userbms.pages.dev',
   },
 };

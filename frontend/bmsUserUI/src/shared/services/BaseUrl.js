@@ -2,9 +2,9 @@
  * Global Base URL Configuration
  * Driven by src/config/backendConfig.js (Switch between 'local' and 'cloud')
  */
-import { BACKEND_ENV, BACKENDS } from "../../config/backendConfig";
+import { BACKEND_ENV, BACKENDS, CLOUD_ORIGIN } from "../../config/backendConfig";
 
-export { BACKEND_ENV, BACKENDS };
+export { BACKEND_ENV, BACKENDS, CLOUD_ORIGIN };
 
 export const BACKEND_SERVER_URL =
   import.meta.env.PROD

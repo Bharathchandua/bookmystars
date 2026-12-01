@@ -1,6 +1,6 @@
-import { BACKEND_SERVER_URL } from "../services/BaseUrl";
+import { BACKEND_SERVER_URL, CLOUD_ORIGIN } from "../services/BaseUrl";
 
-const CLOUD_USER_BACKEND = "https://bookmystarsproduct.cloudjiffy.net/bmsuser";
+const CLOUD_USER_BACKEND = `${CLOUD_ORIGIN}/bmsuser`;
 
 /**
  * Common formatting and URL helpers
@@ -19,6 +19,9 @@ export function getFullImageUrl(url) {
   if (url.startsWith("http://") || url.startsWith("https://")) {
     if (import.meta.env.PROD && url.includes("localhost")) {
       return url.replace(/https?:\/\/localhost(:\d+)?/, CLOUD_USER_BACKEND);
+    }
+    if (url.startsWith("https://bookmystarsproduct.cloudjiffy.net")) {
+      return url.replace("https://bookmystarsproduct.cloudjiffy.net", CLOUD_ORIGIN);
     }
     return url;
   }

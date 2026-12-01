@@ -4,14 +4,22 @@
  */
 export const BACKEND_ENV = 'cloud'; // 'local' | 'cloud'
 
+const DIRECT_CLOUD_ORIGIN = 'https://bookmystarsproduct.cloudjiffy.net';
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+export const CLOUD_ORIGIN =
+  isLocalHost || typeof window === 'undefined' ? DIRECT_CLOUD_ORIGIN : window.location.origin;
+
 export const BACKENDS = {
   local: {
     admin: 'http://localhost:8081',
     users: 'http://localhost:8080',
   },
   cloud: {
-    admin: 'https://bookmystarsproduct.cloudjiffy.net/bmsadmin',
-    users: 'https://bookmystarsproduct.cloudjiffy.net/bmsuser',
+    admin: `${CLOUD_ORIGIN}/bmsadmin`,
+    users: `${CLOUD_ORIGIN}/bmsuser`,
   },
 };
 
