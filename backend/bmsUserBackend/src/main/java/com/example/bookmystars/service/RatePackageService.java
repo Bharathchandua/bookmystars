@@ -90,6 +90,23 @@ public class RatePackageService {
         return getProfilePackages(userId, null);
     }
 
+    public List<RatePackageResponse> getProfilePackagesByIdentifier(
+            String identifier,
+            Authentication authentication) {
+        if (identifier == null || identifier.isBlank()) {
+            return java.util.Collections.emptyList();
+        }
+        String trimmed = identifier.trim();
+        java.util.Optional<Profile> bySlug = profileRepository.findByPublicSlugIgnoreCase(trimmed);
+        if (bySlug.isPresent() && bySlug.get().getUser() != null) {
+            return getProfilePackages(bySlug.get().getUser().getId(), authentication);
+        }
+        if (trimmed.matches("^\\d+$")) {
+            return getProfilePackages(Long.parseLong(trimmed), authentication);
+        }
+        return java.util.Collections.emptyList();
+    }
+
     public List<RatePackageResponse> getProfilePackages(
             Long userId,
             Authentication authentication) {

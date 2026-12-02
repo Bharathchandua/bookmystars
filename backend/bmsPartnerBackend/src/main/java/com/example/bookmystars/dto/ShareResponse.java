@@ -14,6 +14,7 @@ import lombok.Setter;
 public class ShareResponse {
 
     private Long userId;
+    private String publicSlug;
     private String fullName;
     private String shareUrl;
     private String shareCode;

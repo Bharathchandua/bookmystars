@@ -16,6 +16,7 @@ import java.util.Set;
 public class TalentSummaryResponse {
 
     private Long userId;
+    private String publicSlug;
     private String fullName;
     private String stageName;
     private String email;

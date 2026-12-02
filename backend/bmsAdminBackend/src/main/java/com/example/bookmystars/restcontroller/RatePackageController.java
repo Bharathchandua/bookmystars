@@ -49,15 +49,15 @@ public class RatePackageController {
     // GET PROFILE PACKAGES
     // =========================================================
 
-    @GetMapping("/user/{userId}")
-    @Operation(summary = "Get all pricing/rate packages for a talent by User ID (Respects profile privacy)")
+    @GetMapping("/user/{identifier}")
+    @Operation(summary = "Get all pricing/rate packages for a talent by public slug or User ID (Respects profile privacy)")
     public ResponseEntity<List<RatePackageResponse>>
     getProfilePackages(
-            @PathVariable Long userId,
+            @PathVariable String identifier,
             Authentication authentication) {
 
         return ResponseEntity.ok(
-                ratePackageService.getProfilePackages(userId, authentication)
+                ratePackageService.getProfilePackagesByIdentifier(identifier, authentication)
         );
     }
 

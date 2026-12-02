@@ -233,7 +233,7 @@ export default function TalentWorkModal({ isOpen, onClose, talent, onOpenBooking
                 {talent.fullName} has set their portfolio to Private. Open their profile page to request viewing access before viewing photos, videos, or physical stats.
               </p>
               <a
-                href={getPublicProfileUrl(talent.userId)}
+                href={getPublicProfileUrl(talent.userId, profileData?.publicSlug || profile?.publicSlug || talent?.publicSlug)}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "#e91e8c", color: "#ffffff", padding: "10px 20px", borderRadius: 10, fontSize: 13, fontWeight: 700, textDecoration: "none" }}
@@ -480,7 +480,7 @@ export default function TalentWorkModal({ isOpen, onClose, talent, onOpenBooking
           }}
         >
           <a
-            href={getPublicProfileUrl(talent.userId)}
+            href={getPublicProfileUrl(talent.userId, profileData?.publicSlug || profile?.publicSlug || talent?.publicSlug)}
             target="_blank"
             rel="noopener noreferrer"
             style={{

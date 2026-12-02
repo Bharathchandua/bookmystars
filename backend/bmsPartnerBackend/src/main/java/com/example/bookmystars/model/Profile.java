@@ -81,6 +81,10 @@ public class Profile {
     @Column(name = "primary_profession", length = 120)
     private String primaryProfession;
 
+    // Unguessable public vanity share slug (e.g. bharath-a-7k9x2m)
+    @Column(name = "public_slug", unique = true, length = 120)
+    private String publicSlug;
+
     // Specialized skills added by the user (stored in database)
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "profile_skills", joinColumns = @JoinColumn(name = "profile_id"))

@@ -93,6 +93,8 @@ public class ProfileResponse {
     private String customProfession;
 
     private String primaryProfession;
+
+    private String publicSlug;
     
     private Set<String> skills;
 }

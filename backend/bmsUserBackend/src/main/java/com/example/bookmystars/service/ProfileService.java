@@ -76,7 +76,43 @@ public class ProfileService {
                 && !combined.contains("private");
     }
 
-    private ProfileResponse buildSanitizedPublicProfileResponse(User user, Profile profile, boolean isPrivate) {
+    private static final java.security.SecureRandom SLUG_RANDOM = new java.security.SecureRandom();
+    private static final String SLUG_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+
+    private String randomSlugSuffix(int len) {
+        StringBuilder sb = new StringBuilder(len);
+        for (int i = 0; i < len; i++) {
+            sb.append(SLUG_ALPHABET.charAt(SLUG_RANDOM.nextInt(SLUG_ALPHABET.length())));
+        }
+        return sb.toString();
+    }
+
+    private String ensurePublicSlug(User user, Profile profile) {
+        if (profile.getPublicSlug() != null && !profile.getPublicSlug().isBlank()) {
+            return profile.getPublicSlug();
+        }
+        String baseName = user.getFullName() != null && !user.getFullName().isBlank()
+                ? user.getFullName()
+                : (user.getStageName() != null && !user.getStageName().isBlank() ? user.getStageName() : "talent");
+        String clean = baseName.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-+|-+$", "");
+        if (clean.isEmpty()) clean = "talent";
+        if (clean.length() > 36) clean = clean.substring(0, 36).replaceAll("-+$", "");
+        String candidate = clean + "-" + randomSlugSuffix(6);
+        int tries = 0;
+        while (profileRepository.findByPublicSlugIgnoreCase(candidate).isPresent() && tries < 5) {
+            candidate = clean + "-" + randomSlugSuffix(7);
+            tries++;
+        }
+        profile.setPublicSlug(candidate);
+        if (profile.getId() != null) {
+            profileRepository.save(profile);
+        }
+        return candidate;
+    }
+
+    private ProfileResponse buildSanitizedPublicProfileResponse(User user, Profile profile, boolean isPrivate, String publicSlug) {
         return ProfileResponse.builder()
                 .id(user.getId())
                 .accountType(user.getAccountType())
@@ -106,6 +142,7 @@ public class ProfileService {
                 .isPrivate(isPrivate)
                 .customProfession(profile.getCustomProfession() != null ? profile.getCustomProfession() : user.getCustomProfession())
                 .primaryProfession(profile.getPrimaryProfession() != null ? profile.getPrimaryProfession() : user.getPrimaryProfession())
+                .publicSlug(publicSlug)
                 .skills(profile.getSkills() != null ? new java.util.HashSet<>(profile.getSkills()) : java.util.Collections.emptySet())
                 .build();
     }
@@ -114,12 +151,32 @@ public class ProfileService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
+        Profile profile = profileRepository.findByUser(user)
+                .orElseGet(() -> profileRepository.save(Profile.builder()
+                        .user(user)
+                        .about("Welcome to my profile!")
+                        .available(true)
+                        .openForNewProjects(true)
+                        .yearsExperience(0)
+                        .projectsCompleted(0)
+                        .brandsWorked(0)
+                        .magazineFeatures(0)
+                        .memberSince(LocalDate.now())
+                        .isPrivate(false)
+                        .build()));
+
+        String publicSlug = ensurePublicSlug(user, profile);
+
         String baseUrl = (origin != null && !origin.isBlank()
                 && !origin.contains("localhost") && !origin.contains("127.0.0.1"))
                 ? origin.replaceAll("/+$", "")
                 : "https://userbms.pages.dev";
-        String shareUrl = baseUrl + "/public-profile/" + user.getId();
-        String shareCode = "BMS-" + user.getId();
+        String shareUrl = baseUrl + "/talent/" + publicSlug;
+        int dashIdx = publicSlug.lastIndexOf('-');
+        String shortSuffix = dashIdx >= 0 && dashIdx < publicSlug.length() - 1
+                ? publicSlug.substring(dashIdx + 1).toUpperCase(java.util.Locale.ROOT)
+                : String.valueOf(user.getId());
+        String shareCode = "BMS-" + shortSuffix;
 
         String professionalWhatsAppMessage = 
                 "Official Talent & Casting Profile: " + user.getFullName() + "\n\n" +
@@ -147,6 +204,7 @@ public class ProfileService {
 
         return ShareResponse.builder()
                 .userId(user.getId())
+                .publicSlug(publicSlug)
                 .fullName(user.getFullName())
                 .shareUrl(shareUrl)
                 .shareCode(shareCode)
@@ -160,6 +218,32 @@ public class ProfileService {
                 .outlookUrl(outlookUrl)
                 .totalViews(120L)
                 .build();
+    }
+
+    public PublicProfileResponse getPublicProfileByIdentifier(
+            String identifier,
+            org.springframework.security.core.Authentication authentication,
+            String viewerEmail,
+            String previewAs) {
+        if (identifier == null || identifier.isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Profile not found");
+        }
+        String trimmed = identifier.trim();
+        java.util.Optional<Profile> bySlug = profileRepository.findByPublicSlugIgnoreCase(trimmed);
+        if (bySlug.isPresent() && bySlug.get().getUser() != null) {
+            return getPublicProfile(bySlug.get().getUser().getId(), authentication, viewerEmail, previewAs);
+        }
+        if (trimmed.matches("^\\d+$")) {
+            if (authentication == null || !authentication.isAuthenticated()) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND,
+                        "Profile link not found. Please open the user's shared profile link.");
+            }
+            return getPublicProfile(Long.parseLong(trimmed), authentication, viewerEmail, previewAs);
+        }
+        throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND, "Profile not found");
     }
 
     public PublicProfileResponse getPublicProfile(Long userId) {
@@ -235,6 +319,8 @@ public class ProfileService {
             }
         }
 
+        String publicSlug = ensurePublicSlug(user, profile);
+
         // If locked/pending/rejected, mask all private content (avatar, bio, portfolio, videos, measurements, docs, etc.)
         if ("LOCKED".equals(accessStatus) || "PENDING".equals(accessStatus) || "REJECTED".equals(accessStatus)) {
             return PublicProfileResponse.builder()
@@ -247,6 +333,7 @@ public class ProfileService {
                             .profileTypes(user.getProfileTypes())
                             .customProfession(profile.getCustomProfession() != null ? profile.getCustomProfession() : user.getCustomProfession())
                             .primaryProfession(profile.getPrimaryProfession() != null ? profile.getPrimaryProfession() : user.getPrimaryProfession())
+                            .publicSlug(publicSlug)
                             .profilePhoto(null)
                             .isPrivate(true)
                             .build())
@@ -258,10 +345,11 @@ public class ProfileService {
                     .documents(java.util.Collections.emptyList())
                     .isPrivate(true)
                     .accessStatus(accessStatus)
+                    .publicSlug(publicSlug)
                     .build();
         }
 
-        ProfileResponse profileResponse = buildSanitizedPublicProfileResponse(user, profile, isPrivate);
+        ProfileResponse profileResponse = buildSanitizedPublicProfileResponse(user, profile, isPrivate, publicSlug);
 
         // Full public or approved view
         List<PortfolioResponse> portfolio = portfolioRepository.findByUser(user).stream()
@@ -359,6 +447,7 @@ public class ProfileService {
                 .documents(documents)
                 .isPrivate(isPrivate)
                 .accessStatus(accessStatus)
+                .publicSlug(publicSlug)
                 .build();
     }
 
@@ -543,6 +632,7 @@ public class ProfileService {
     }
 
     private ProfileResponse buildProfileResponse(User user, Profile profile) {
+        String publicSlug = ensurePublicSlug(user, profile);
         return ProfileResponse.builder()
                 .id(user.getId())
                 .accountType(user.getAccountType())
@@ -579,6 +669,7 @@ public class ProfileService {
                 .isPrivate(Boolean.TRUE.equals(profile.getIsPrivate()))
                 .customProfession(profile.getCustomProfession() != null ? profile.getCustomProfession() : user.getCustomProfession())
                 .primaryProfession(profile.getPrimaryProfession() != null ? profile.getPrimaryProfession() : user.getPrimaryProfession())
+                .publicSlug(publicSlug)
                 .skills(profile.getSkills() != null ? new java.util.HashSet<>(profile.getSkills()) : java.util.Collections.emptySet())
                 .build();
     }
@@ -629,6 +720,27 @@ public class ProfileService {
         Profile saved = profileRepository.save(profile);
         broadcastProfileEvent(user.getId(), saved.getIsPrivate(), "PROFILE_UPDATED", null, null, null);
         return buildProfileResponse(user, saved);
+    }
+
+    public ProfileAccessRequestDto requestAccessByIdentifier(
+            String talentIdentifier,
+            ProfileAccessRequestDto requestDto,
+            org.springframework.security.core.Authentication authentication) {
+        Long talentId = null;
+        if (talentIdentifier != null && !talentIdentifier.isBlank()) {
+            String trimmed = talentIdentifier.trim();
+            java.util.Optional<Profile> bySlug = profileRepository.findByPublicSlugIgnoreCase(trimmed);
+            if (bySlug.isPresent() && bySlug.get().getUser() != null) {
+                talentId = bySlug.get().getUser().getId();
+            } else if (trimmed.matches("^\\d+$")) {
+                talentId = Long.parseLong(trimmed);
+            }
+        }
+        if (talentId == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Talent not found");
+        }
+        return requestAccess(talentId, requestDto, authentication);
     }
 
     public ProfileAccessRequestDto requestAccess(Long talentUserId, ProfileAccessRequestDto requestDto, org.springframework.security.core.Authentication authentication) {

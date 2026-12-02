@@ -124,6 +124,19 @@ public class TalentDirectoryService {
                         : (user.getAccountType() == AccountType.PROFESSIONAL ? 5 : 2);
 
                 boolean isPrivate = profile != null && Boolean.TRUE.equals(profile.getIsPrivate());
+                String publicSlug = profile != null ? profile.getPublicSlug() : null;
+                if ((publicSlug == null || publicSlug.isBlank()) && profile != null) {
+                    String rawBase = user.getFullName() != null && !user.getFullName().isBlank() ? user.getFullName() : "talent";
+                    String cleanBase = rawBase.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+                    if (cleanBase.isEmpty()) cleanBase = "talent";
+                    if (cleanBase.length() > 36) cleanBase = cleanBase.substring(0, 36).replaceAll("-+$", "");
+                    String candidate = cleanBase + "-" + Integer.toString(Math.abs(("bms-" + user.getId() + "-" + System.nanoTime()).hashCode()), 36);
+                    if (profileRepository.findByPublicSlugIgnoreCase(candidate).isEmpty()) {
+                        profile.setPublicSlug(candidate);
+                        try { profileRepository.save(profile); } catch (Exception ignored) {}
+                        publicSlug = candidate;
+                    }
+                }
 
                 String primProf = (user.getPrimaryProfession() != null && !user.getPrimaryProfession().isBlank())
                         ? user.getPrimaryProfession()
@@ -134,6 +147,7 @@ public class TalentDirectoryService {
                 if (isPrivate) {
                     return TalentSummaryResponse.builder()
                             .userId(user.getId())
+                            .publicSlug(publicSlug)
                             .fullName(user.getFullName())
                             .stageName(stage)
                             .email(null)
@@ -151,6 +165,7 @@ public class TalentDirectoryService {
 
                 return TalentSummaryResponse.builder()
                         .userId(user.getId())
+                        .publicSlug(publicSlug)
                         .fullName(user.getFullName())
                         .stageName(stage)
                         .email(null)

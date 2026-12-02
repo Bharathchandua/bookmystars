@@ -30,7 +30,8 @@ function getYoutubeEmbedUrl(url) {
 }
 
 export default function PublicProfile() {
-  const { userId } = useParams();
+  const { identifier, userId: legacyUserId } = useParams();
+  const routeIdentifier = identifier || legacyUserId;
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -53,7 +54,14 @@ export default function PublicProfile() {
   const [requestSuccess, setRequestSuccess] = useState(false);
   const storedUser = getStoredUser();
   const myUserId = storedUser?.userId || storedUser?.id;
-  const isOwner = Boolean(myUserId && String(myUserId) === String(userId));
+  const resolvedUserId =
+    data?.profile?.id ||
+    (/^\d+$/.test(String(routeIdentifier || "")) ? Number(routeIdentifier) : null);
+  const resolvedSlug =
+    data?.publicSlug ||
+    data?.profile?.publicSlug ||
+    (!/^\d+$/.test(String(routeIdentifier || "")) ? routeIdentifier : null);
+  const isOwner = Boolean(myUserId && resolvedUserId && String(myUserId) === String(resolvedUserId));
   const [requestForm, setRequestForm] = useState({
     name: storedUser?.fullName || "",
     email: storedUser?.email || localStorage.getItem("bms_viewer_request_email") || "",
@@ -62,14 +70,26 @@ export default function PublicProfile() {
   });
 
   const loadData = useCallback(async (silent = false) => {
-    if (!userId) return;
+    if (!routeIdentifier) return;
     try {
       if (!silent) setLoading(true);
       const viewerEmail = localStorage.getItem("bms_viewer_request_email") || storedUser?.email;
       const previewParam = previewAsVisitor ? "visitor" : undefined;
-      const res = await getPublicUserProfile(userId, viewerEmail, previewParam);
+      const res = await getPublicUserProfile(routeIdentifier, viewerEmail, previewParam);
       setData(res);
       setError(null);
+
+      // Silently replace legacy numeric /public-profile/:id URL bar with clean /talent/:slug
+      const canonicalSlug = res?.publicSlug || res?.profile?.publicSlug;
+      if (
+        canonicalSlug &&
+        typeof window !== "undefined" &&
+        (window.location.pathname.startsWith("/public-profile/") || window.location.pathname.startsWith("/profile/"))
+      ) {
+        const qs = searchParams.toString();
+        navigate(`/talent/${canonicalSlug}${qs ? `?${qs}` : ""}`, { replace: true });
+      }
+
       const hasAuthToken = Boolean(
         sessionStorage.getItem("bms_token") || localStorage.getItem("bms_token")
       );
@@ -79,7 +99,8 @@ export default function PublicProfile() {
         setActiveVideo(null);
         setRatePackages([]);
       } else if (hasAuthToken && !previewAsVisitor) {
-        const pkgList = await getUserRatePackages(userId);
+        const rateTarget = canonicalSlug || res?.profile?.id || routeIdentifier;
+        const pkgList = await getUserRatePackages(rateTarget);
         setRatePackages(Array.isArray(pkgList) ? pkgList : []);
       } else {
         setRatePackages([]);
@@ -91,7 +112,7 @@ export default function PublicProfile() {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [userId, previewAsVisitor, storedUser?.email]);
+  }, [routeIdentifier, previewAsVisitor, storedUser?.email, navigate, searchParams]);
 
   useEffect(() => {
     loadData(false);
@@ -99,14 +120,16 @@ export default function PublicProfile() {
 
   // Real-time live updates (WebSocket push + BroadcastChannel cross-tab + 4s gentle fallback heartbeat)
   useEffect(() => {
-    if (!userId) return;
-    const unsubSocket = chatSocket.subscribeToProfile(userId, () => {
-      loadData(true);
-    });
+    if (!routeIdentifier) return;
+    const unsubSocket = resolvedUserId
+      ? chatSocket.subscribeToProfile(resolvedUserId, () => {
+          loadData(true);
+        })
+      : () => {};
     const unsubLiveSync = onLiveSync(
       ["profile_privacy_updated", "profile_updated", "profile_access_updated"],
       (detail) => {
-        if (!detail?.userId || String(detail.userId) === String(userId)) {
+        if (!detail?.userId || !resolvedUserId || String(detail.userId) === String(resolvedUserId)) {
           loadData(true);
         }
       },
@@ -116,10 +139,10 @@ export default function PublicProfile() {
       unsubSocket();
       unsubLiveSync();
     };
-  }, [userId, loadData]);
+  }, [routeIdentifier, resolvedUserId, loadData]);
 
   const handleShare = () => {
-    const shareLink = getPublicProfileUrl(userId);
+    const shareLink = getPublicProfileUrl(resolvedUserId || routeIdentifier, resolvedSlug);
     navigator.clipboard.writeText(shareLink);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
@@ -137,7 +160,7 @@ export default function PublicProfile() {
     }
     try {
       setRequestSending(true);
-      await requestProfileAccess(userId, {
+      await requestProfileAccess(resolvedSlug || routeIdentifier, {
         requesterName: requestForm.name || "Viewer",
         requesterEmail: requestForm.email,
         requesterRole: requestForm.role || "Viewer",
@@ -1030,7 +1053,7 @@ export default function PublicProfile() {
       {data && (
         <ConnectRequestModal
           talent={{
-            userId: data.userId || userId,
+            userId: data.userId || resolvedUserId || routeIdentifier,
             fullName: data.user?.fullName || data.profile?.fullName || "Talent",
             profilePhoto: data.profile?.profilePhoto,
             primaryProfession: data.profile?.primaryProfession || data.profile?.customProfession
@@ -1042,7 +1065,7 @@ export default function PublicProfile() {
               state: {
                 targetChatId: "chatreq-" + req.id,
                 targetUser: {
-                  id: data.userId || userId,
+                  id: data.userId || resolvedUserId || routeIdentifier,
                   name: data.user?.fullName || "Talent",
                   avatar: data.profile?.profilePhoto
                 }

@@ -34,6 +34,7 @@ export default function AppRouter() {
         <Route path="/login" element={<AdminLogin />} />
         <Route path="/admin/dashboard" element={<Navigate to="/" replace />} />
         {/* Public profile routes accessible directly without requiring admin login */}
+        <Route path="/talent/:identifier" element={<PublicProfile />} />
         <Route path="/public-profile/:userId" element={<PublicProfile />} />
         <Route path="/profile/:userId" element={<PublicProfile />} />
         <Route path="*" element={<Navigate to="/" replace />} />

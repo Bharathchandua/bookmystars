@@ -37,7 +37,7 @@ import {
   confirmDelete,
   showWarning
 } from "../../shared/utils/alert";
-import { getPublicProfileUrl } from "../../shared/utils/formatters";
+import { getPublicProfileUrl, getPublicProfilePath } from "../../shared/utils/formatters";
 import { emitLiveSync, onLiveSync } from "../../shared/utils/liveSync";
 import {
   MapPin,
@@ -724,6 +724,8 @@ export default function Dashboard() {
 
           setProfile(p => ({
             ...p,
+            id: u.id || p.id,
+            publicSlug: u.publicSlug || p.publicSlug || "",
             roles: [mainRole],
             profileTypes: singleRawType,
             customProfession: customProf
@@ -1766,7 +1768,7 @@ export default function Dashboard() {
                     {/* 2. View Profile Gradient Button */}
                     <button
                       type="button"
-                      onClick={() => window.open(`/public-profile/${storedUser?.userId || profile.id || 7}`, "_blank")}
+                      onClick={() => window.open(getPublicProfilePath(storedUser?.userId || profile.id || 7, profile.publicSlug), "_blank")}
                       style={{
                         width: "100%",
                         background: "linear-gradient(135deg, #7c3aed 0%, #ee008f 100%)",
@@ -1880,7 +1882,7 @@ export default function Dashboard() {
                         type="button"
                         onClick={() => {
                           const targetId = storedUser?.id || storedUser?.userId || profile.id || 7;
-                          const shareUrl = getPublicProfileUrl(targetId);
+                          const shareUrl = getPublicProfileUrl(targetId, profile.publicSlug);
                           if (navigator.clipboard) {
                             navigator.clipboard.writeText(shareUrl);
                           }
@@ -1913,7 +1915,7 @@ export default function Dashboard() {
                         type="button"
                         onClick={() => {
                           const targetId = storedUser?.id || storedUser?.userId || profile.id || 7;
-                          const shareUrl = getPublicProfileUrl(targetId);
+                          const shareUrl = getPublicProfileUrl(targetId, profile.publicSlug);
                           const talentName = profile.name || storedUser?.fullName || "Talent";
                           const msg = encodeURIComponent(`Check out ${talentName}'s cinema profile on BookMyStars: ${shareUrl}`);
                           if (navigator.clipboard) {
@@ -1946,7 +1948,7 @@ export default function Dashboard() {
                         type="button"
                         onClick={() => {
                           const targetId = storedUser?.id || storedUser?.userId || profile.id || 7;
-                          const shareUrl = getPublicProfileUrl(targetId);
+                          const shareUrl = getPublicProfileUrl(targetId, profile.publicSlug);
                           const talentName = profile.name || storedUser?.fullName || "Talent";
                           const shareMsg = `Check out ${talentName}'s cinema profile on BookMyStars:\n${shareUrl}`;
                           if (navigator.clipboard) {
@@ -1992,7 +1994,7 @@ export default function Dashboard() {
                         type="button"
                         onClick={() => {
                           const targetId = storedUser?.id || storedUser?.userId || profile.id || 7;
-                          const shareUrl = getPublicProfileUrl(targetId);
+                          const shareUrl = getPublicProfileUrl(targetId, profile.publicSlug);
                           const talentName = profile.name || storedUser?.fullName || "Talent";
                           const subject = encodeURIComponent(`${talentName} - Cinema Portfolio on BookMyStars`);
                           const body = encodeURIComponent(`Hi,\n\nExplore ${talentName}'s cinema profile and showreels on BookMyStars:\n${shareUrl}`);

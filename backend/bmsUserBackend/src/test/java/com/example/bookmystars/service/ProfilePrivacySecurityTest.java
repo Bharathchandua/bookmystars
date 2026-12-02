@@ -2,7 +2,9 @@ package com.example.bookmystars.service;
 
 import com.example.bookmystars.dto.PublicProfileResponse;
 import com.example.bookmystars.dto.RatePackageResponse;
+import com.example.bookmystars.dto.ShareResponse;
 import com.example.bookmystars.dto.TalentSummaryResponse;
+import org.springframework.web.server.ResponseStatusException;
 import com.example.bookmystars.model.*;
 import com.example.bookmystars.repository.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -205,5 +207,29 @@ class ProfilePrivacySecurityTest {
         assertTrue(item.getPortfolioPhotos().isEmpty());
         assertNull(item.getHeight());
         assertNull(item.getDayRate());
+    }
+
+    @Test
+    @DisplayName("Share URLs use unguessable /talent/<slug> and unauthenticated numeric ID lookups are blocked")
+    void shareProfile_usesVanitySlug_andBlocksNumericEnumeration() {
+        profile.setPublicSlug("asha-rao-x9k2m7");
+        when(userRepository.findByEmail("secret_talent@example.com")).thenReturn(Optional.of(talent));
+        when(profileRepository.findByUser(talent)).thenReturn(Optional.of(profile));
+
+        ShareResponse share = profileService.getShareProfileInfo("secret_talent@example.com", "https://userbms.pages.dev");
+        assertEquals("asha-rao-x9k2m7", share.getPublicSlug());
+        assertEquals("https://userbms.pages.dev/talent/asha-rao-x9k2m7", share.getShareUrl());
+        assertFalse(share.getShareUrl().contains("/public-profile/"));
+
+        when(profileRepository.findByPublicSlugIgnoreCase("asha-rao-x9k2m7")).thenReturn(Optional.of(profile));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(talent));
+        stubShowcaseRepos();
+
+        PublicProfileResponse slugRes = profileService.getPublicProfileByIdentifier("asha-rao-x9k2m7", null, null, null);
+        assertEquals("asha-rao-x9k2m7", slugRes.getPublicSlug());
+
+        assertThrows(ResponseStatusException.class, () ->
+                profileService.getPublicProfileByIdentifier("1", null, null, null),
+                "Unauthenticated raw numeric lookup /1 must be rejected");
     }
 }

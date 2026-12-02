@@ -26,7 +26,8 @@ function getYoutubeEmbedUrl(url) {
 }
 
 export default function PublicProfile() {
-  const { userId } = useParams();
+  const { identifier, userId: legacyUserId } = useParams();
+  const routeIdentifier = identifier || legacyUserId;
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -47,7 +48,14 @@ export default function PublicProfile() {
   const [requestSuccess, setRequestSuccess] = useState(false);
   const storedUser = getStoredUser();
   const myUserId = storedUser?.userId || storedUser?.id;
-  const isOwner = Boolean(myUserId && String(myUserId) === String(userId));
+  const resolvedUserId =
+    data?.profile?.id ||
+    (/^\d+$/.test(String(routeIdentifier || "")) ? Number(routeIdentifier) : null);
+  const resolvedSlug =
+    data?.publicSlug ||
+    data?.profile?.publicSlug ||
+    (!/^\d+$/.test(String(routeIdentifier || "")) ? routeIdentifier : null);
+  const isOwner = Boolean(myUserId && resolvedUserId && String(myUserId) === String(resolvedUserId));
   const [requestForm, setRequestForm] = useState({
     name: storedUser?.fullName || "",
     email: storedUser?.email || localStorage.getItem("bms_viewer_request_email") || "",
@@ -56,14 +64,25 @@ export default function PublicProfile() {
   });
 
   const loadData = useCallback(async (silent = false) => {
-    if (!userId) return;
+    if (!routeIdentifier) return;
     try {
       if (!silent) setLoading(true);
       const viewerEmail = localStorage.getItem("bms_viewer_request_email") || storedUser?.email;
       const previewParam = previewAsVisitor ? "visitor" : undefined;
-      const res = await getPublicUserProfile(userId, viewerEmail, previewParam);
+      const res = await getPublicUserProfile(routeIdentifier, viewerEmail, previewParam);
       setData(res);
       setError(null);
+
+      const canonicalSlug = res?.publicSlug || res?.profile?.publicSlug;
+      if (
+        canonicalSlug &&
+        typeof window !== "undefined" &&
+        (window.location.pathname.startsWith("/public-profile/") || window.location.pathname.startsWith("/profile/"))
+      ) {
+        const qs = searchParams.toString();
+        navigate(`/talent/${canonicalSlug}${qs ? `?${qs}` : ""}`, { replace: true });
+      }
+
       const canViewDetails = !res?.isPrivate || res?.accessStatus === "APPROVED" || res?.accessStatus === "PUBLIC";
       if (!canViewDetails) {
         setActivePhoto(null);
@@ -76,18 +95,18 @@ export default function PublicProfile() {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [userId, previewAsVisitor, storedUser?.email]);
+  }, [routeIdentifier, previewAsVisitor, storedUser?.email, navigate, searchParams]);
 
   useEffect(() => {
     loadData(false);
   }, [loadData]);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!routeIdentifier) return;
     const unsubLiveSync = onLiveSync(
       ["profile_privacy_updated", "profile_updated", "profile_access_updated"],
       (detail) => {
-        if (!detail?.userId || String(detail.userId) === String(userId)) {
+        if (!detail?.userId || !resolvedUserId || String(detail.userId) === String(resolvedUserId)) {
           loadData(true);
         }
       },
@@ -96,10 +115,10 @@ export default function PublicProfile() {
     return () => {
       unsubLiveSync();
     };
-  }, [userId, loadData]);
+  }, [routeIdentifier, resolvedUserId, loadData]);
 
   const handleShare = () => {
-    const shareLink = getPublicProfileUrl(userId);
+    const shareLink = getPublicProfileUrl(resolvedUserId || routeIdentifier, resolvedSlug);
     navigator.clipboard.writeText(shareLink);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
@@ -118,7 +137,7 @@ export default function PublicProfile() {
     }
     try {
       setRequestSending(true);
-      await requestProfileAccess(userId, {
+      await requestProfileAccess(resolvedSlug || routeIdentifier, {
         requesterName: requestForm.name || "Viewer",
         requesterEmail: requestForm.email,
         requesterRole: requestForm.role || "Viewer",

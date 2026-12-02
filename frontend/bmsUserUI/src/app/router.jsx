@@ -164,6 +164,7 @@ export default function UserRouter() {
         <Route path="/professional/dashboard" element={<Navigate to="/dashboard" replace />} />
         <Route path="/professional" element={<Navigate to="/dashboard" replace />} />
         <Route path="/profile" element={<TalentRoute><Profile /></TalentRoute>} />
+        <Route path="/talent/:identifier" element={<PublicProfile />} />
         <Route path="/public-profile/:userId" element={<PublicProfile />} />
         <Route path="/my-media" element={<TalentRoute><MyMedia /></TalentRoute>} />
         <Route path="/auditions" element={<TalentRoute><Auditions /></TalentRoute>} />

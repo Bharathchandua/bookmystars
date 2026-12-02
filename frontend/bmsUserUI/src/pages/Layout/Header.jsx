@@ -22,6 +22,7 @@ import {
 import { getMyCastingApplications } from "../../features/bms/api/opportunities/castingApplicationsApi";
 import { showSuccess, showError } from "../../shared/utils/alert";
 import { emitLiveSync } from "../../shared/utils/liveSync";
+import { getPublicProfilePath } from "../../shared/utils/formatters";
 
 export default function Header({ 
   toggleSidebar, 
@@ -1062,7 +1063,7 @@ export default function Header({
                   onClick={() => {
                     setShowProfileMenu(false);
                     const uid = currentUser?.userId || storedUser?.userId || storedUser?.id || 7;
-                    navigate(`/public-profile/${uid}`);
+                    navigate(getPublicProfilePath(uid, currentUser?.publicSlug || storedUser?.publicSlug));
                   }}
                 >
                   <ExternalLink size={15} className="text-slate-400" />

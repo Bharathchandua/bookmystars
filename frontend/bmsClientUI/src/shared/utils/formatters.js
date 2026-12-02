@@ -96,8 +96,28 @@ export function getPublicPortalOrigin() {
   return PUBLIC_USER_PORTAL_ORIGIN;
 }
 
-export function getPublicProfileUrl(userId) {
-  return `${getPublicPortalOrigin()}/public-profile/${userId}`;
+export function getPublicProfileUrl(userId, publicSlug) {
+  const slug = typeof publicSlug === "string" ? publicSlug.trim() : "";
+  if (slug) {
+    return `${getPublicPortalOrigin()}/talent/${encodeURIComponent(slug)}`;
+  }
+  const raw = userId != null ? String(userId).trim() : "";
+  if (raw && !/^\d+$/.test(raw)) {
+    return `${getPublicPortalOrigin()}/talent/${encodeURIComponent(raw)}`;
+  }
+  return `${getPublicPortalOrigin()}/public-profile/${raw}`;
+}
+
+export function getPublicProfilePath(userId, publicSlug) {
+  const slug = typeof publicSlug === "string" ? publicSlug.trim() : "";
+  if (slug) {
+    return `/talent/${encodeURIComponent(slug)}`;
+  }
+  const raw = userId != null ? String(userId).trim() : "";
+  if (raw && !/^\d+$/.test(raw)) {
+    return `/talent/${encodeURIComponent(raw)}`;
+  }
+  return `/public-profile/${raw}`;
 }
 
 export function normalizeSharePayload(data) {

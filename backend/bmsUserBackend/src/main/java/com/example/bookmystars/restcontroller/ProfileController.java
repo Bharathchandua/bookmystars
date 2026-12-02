@@ -35,14 +35,14 @@ public class ProfileController {
         return ResponseEntity.ok(profileService.getShareProfileInfo(email, resolvedOrigin));
     }
 
-    @GetMapping("/public/{userId}")
-    @Operation(summary = "Get talent public profile and portfolio by User ID (Public endpoint with Instagram-style privacy)")
+    @GetMapping("/public/{identifier}")
+    @Operation(summary = "Get talent public profile and portfolio by public slug or authenticated User ID (Public endpoint with Instagram-style privacy)")
     public ResponseEntity<PublicProfileResponse> getPublicProfile(
-            @PathVariable Long userId,
+            @PathVariable String identifier,
             Authentication authentication,
             @RequestParam(value = "viewerEmail", required = false) String viewerEmail,
             @RequestParam(value = "previewAs", required = false) String previewAs) {
-        return ResponseEntity.ok(profileService.getPublicProfile(userId, authentication, viewerEmail, previewAs));
+        return ResponseEntity.ok(profileService.getPublicProfileByIdentifier(identifier, authentication, viewerEmail, previewAs));
     }
 
     @PatchMapping("/privacy")
@@ -63,13 +63,13 @@ public class ProfileController {
         return ResponseEntity.ok(profileService.updateAvailability(email, available));
     }
 
-    @PostMapping("/access-request/{talentUserId}")
+    @PostMapping("/access-request/{talentIdentifier}")
     @Operation(summary = "Send access request to view a private profile")
     public ResponseEntity<com.example.bookmystars.dto.ProfileAccessRequestDto> requestAccess(
-            @PathVariable Long talentUserId,
+            @PathVariable String talentIdentifier,
             @RequestBody(required = false) com.example.bookmystars.dto.ProfileAccessRequestDto requestDto,
             Authentication authentication) {
-        return ResponseEntity.ok(profileService.requestAccess(talentUserId, requestDto, authentication));
+        return ResponseEntity.ok(profileService.requestAccessByIdentifier(talentIdentifier, requestDto, authentication));
     }
 
     @GetMapping("/access-requests")

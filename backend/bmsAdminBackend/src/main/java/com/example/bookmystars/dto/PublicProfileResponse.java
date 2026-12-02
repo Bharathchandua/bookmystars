@@ -26,4 +26,5 @@ public class PublicProfileResponse {
     // Instagram-style Privacy Fields
     private Boolean isPrivate;
     private String accessStatus; // "PUBLIC", "APPROVED", "PENDING", "REJECTED", "LOCKED"
+    private String publicSlug;
 }

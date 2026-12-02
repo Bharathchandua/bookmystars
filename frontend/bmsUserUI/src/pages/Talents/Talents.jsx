@@ -34,6 +34,7 @@ import { getPublicLanguages } from "../../features/bms/api/languages/languagesAp
 import { getFullImageUrl } from "../../features/bms/api/media/portfolioApi";
 import { getStoredUser } from "../../features/bms/api/auth/authApi";
 import { showSuccess, showError } from "../../shared/utils/alert";
+import { getPublicProfilePath } from "../../shared/utils/formatters";
 import chatSocket from "../../features/bms/services/chatSocket";
 import { onLiveSync } from "../../shared/utils/liveSync";
 import "./talents.css";
@@ -650,7 +651,7 @@ export default function Talents() {
                         <PagesButton
                           onClick={() => {
                             if (talent.isPrivate) {
-                              navigate(`/public-profile/${talent.userId}`);
+                              navigate(getPublicProfilePath(talent.userId, talent.publicSlug));
                             } else {
                               setWorkModalTalent(talent);
                             }
@@ -816,7 +817,7 @@ export default function Talents() {
                           <PagesButton
                             onClick={() => {
                               if (talent.isPrivate) {
-                                navigate(`/public-profile/${talent.userId}`);
+                                navigate(getPublicProfilePath(talent.userId, talent.publicSlug));
                               } else {
                                 setWorkModalTalent(talent);
                               }
