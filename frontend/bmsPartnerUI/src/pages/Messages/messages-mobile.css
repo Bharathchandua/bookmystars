@@ -150,7 +150,19 @@
 
   /* Header sizing reduction for mobile */
   .msg-chat-header {
-    padding: 10px 16px !important;
+    padding: 8px 10px !important;
+    gap: 6px !important;
+  }
+  .msg-header-user-info {
+    min-width: 0 !important;
+    flex: 1 !important;
+    gap: 8px !important;
+    overflow: hidden !important;
+  }
+  .msg-back-btn {
+    flex-shrink: 0 !important;
+    width: 28px !important;
+    height: 28px !important;
   }
   .msg-header-avatar-wrap {
     flex-shrink: 0 !important;
@@ -161,26 +173,31 @@
     height: 34px !important;
     flex-shrink: 0 !important;
   }
+  .msg-header-text {
+    min-width: 0 !important;
+    flex: 1 !important;
+  }
   .msg-header-text h3 {
     font-size: 13px !important;
-    max-width: 130px !important;
+    max-width: 100% !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
   }
   .msg-header-text p {
     font-size: 10px !important;
-    max-width: 130px !important;
+    max-width: 100% !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
   }
   .msg-header-btn {
-    width: 30px !important;
-    height: 30px !important;
+    width: 28px !important;
+    height: 28px !important;
   }
   .msg-header-actions {
-    gap: 4px !important;
+    gap: 2px !important;
+    flex-shrink: 0 !important;
   }
 
   /* Booking Widget layout and scale adjustments */
