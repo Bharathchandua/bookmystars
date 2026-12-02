@@ -19,11 +19,13 @@ export default function OpportunityFilters({
   return (
     <div className="opp-filter-row" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px", margin: "14px 0" }}>
       {/* 1. Discipline / Post Type Filter */}
-      <div style={{ position: "relative", display: "inline-block" }}>
+      <div className="opp-filter-select-wrap" style={{ position: "relative", display: "inline-block" }}>
         <select
           value={disciplineFilter}
           onChange={(e) => onDisciplineChange && onDisciplineChange(e.target.value)}
           style={{
+            width: "100%",
+            maxWidth: "100%",
             padding: "8px 14px",
             borderRadius: "10px",
             border: disciplineFilter !== "ALL" ? "1.5px solid #ee008f" : "1px solid #cbd5e1",
@@ -45,11 +47,13 @@ export default function OpportunityFilters({
       </div>
 
       {/* 2. Audition & Performance Language Filter */}
-      <div style={{ position: "relative", display: "inline-block" }}>
+      <div className="opp-filter-select-wrap" style={{ position: "relative", display: "inline-block" }}>
         <select
           value={languageFilter}
           onChange={(e) => onLanguageChange && onLanguageChange(e.target.value)}
           style={{
+            width: "100%",
+            maxWidth: "100%",
             padding: "8px 14px",
             borderRadius: "10px",
             border: languageFilter !== "ALL" ? "1.5px solid #7c3aed" : "1px solid #cbd5e1",
@@ -74,11 +78,13 @@ export default function OpportunityFilters({
       </div>
 
       {/* 3. Shoot Location Filter */}
-      <div style={{ position: "relative", display: "inline-block" }}>
+      <div className="opp-filter-select-wrap" style={{ position: "relative", display: "inline-block" }}>
         <select
           value={locationFilter}
           onChange={(e) => onLocationChange && onLocationChange(e.target.value)}
           style={{
+            width: "100%",
+            maxWidth: "100%",
             padding: "8px 14px",
             borderRadius: "10px",
             border: locationFilter !== "ALL" ? "1.5px solid #0284c7" : "1px solid #cbd5e1",

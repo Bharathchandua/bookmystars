@@ -1050,6 +1050,8 @@
   .db-header-extras button:has(svg):not(:has(.db-header-filter-badge)) {
     width: 28px !important;
     padding: 0 !important;
+    gap: 0 !important;
+    justify-content: center !important;
   }
 
   .db-header span.text-slate-500 {

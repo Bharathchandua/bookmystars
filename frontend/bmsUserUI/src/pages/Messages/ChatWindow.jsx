@@ -5,7 +5,7 @@ import {
   Phone, Video, MoreVertical, Mic, Send, Camera, ArrowLeft, Lock, Check, X, ShieldCheck, Clock,
   Calendar, MapPin, IndianRupee, Film, CheckCircle2, XCircle, UserPlus, UserMinus, Ban, Info,
   Image, Play, FileText, Music, Link2, ExternalLink, Download, UploadCloud, Folder, Sparkles, Eye, Plus, Maximize2, Loader2, Paperclip,
-  ChevronDown, CornerUpLeft, CornerUpRight, Copy, Smile, Star, Pin, Trash2, Bot,
+  ChevronDown, CornerUpLeft, CornerUpRight, Copy, Smile, Star, Pin, Trash2, Bot, Square,
   PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen
 } from "lucide-react";
 import { 
@@ -224,17 +224,30 @@ export default function ChatWindow({
   const typingDebounceRef = useRef(null);
   const typingThrottleRef = useRef(0);
 
-  // Voice recording state & refs (MediaRecorder API)
+  // Voice recording state & refs (MediaRecorder API with Start / Stop / Preview)
+  const [isVoicePanelOpen, setIsVoicePanelOpen] = useState(false);
   const [isRecordingAudio, setIsRecordingAudio] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [recordedAudioUrl, setRecordedAudioUrl] = useState("");
+  const [recordedAudioFile, setRecordedAudioFile] = useState(null);
   const [isUploadingVoice, setIsUploadingVoice] = useState(false);
   const mediaRecorderRef = useRef(null);
   const recordingStreamRef = useRef(null);
   const recordingTimerRef = useRef(null);
   const audioChunksRef = useRef([]);
-  const shouldSendRecordingRef = useRef(false);
+  const discardNextStopRef = useRef(false);
+  const recordedAudioUrlRef = useRef("");
 
-  const stopRecordingCleanup = () => {
+  const clearRecordedAudioPreview = () => {
+    if (recordedAudioUrlRef.current) {
+      try { URL.revokeObjectURL(recordedAudioUrlRef.current); } catch (_) {}
+      recordedAudioUrlRef.current = "";
+    }
+    setRecordedAudioUrl("");
+    setRecordedAudioFile(null);
+  };
+
+  const stopRecordingStreamAndTimer = () => {
     if (recordingTimerRef.current) {
       clearInterval(recordingTimerRef.current);
       recordingTimerRef.current = null;
@@ -247,16 +260,18 @@ export default function ChatWindow({
     }
     mediaRecorderRef.current = null;
     setIsRecordingAudio(false);
-    setRecordingSeconds(0);
   };
 
   useEffect(() => {
     return () => {
-      shouldSendRecordingRef.current = false;
+      discardNextStopRef.current = true;
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
         try { mediaRecorderRef.current.stop(); } catch (_) {}
       }
-      stopRecordingCleanup();
+      stopRecordingStreamAndTimer();
+      clearRecordedAudioPreview();
+      setIsVoicePanelOpen(false);
+      setRecordingSeconds(0);
     };
   }, [activeChat?.id]);
 
@@ -395,8 +410,16 @@ export default function ChatWindow({
     setReplyingTo(null);
   };
 
+  const handleOpenVoiceRecorder = () => {
+    if (isUploadingVoice) return;
+    setIsVoicePanelOpen(true);
+  };
+
   const handleStartVoiceRecording = async () => {
     if (isRecordingAudio || isUploadingVoice) return;
+    setIsVoicePanelOpen(true);
+    clearRecordedAudioPreview();
+
     if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === "undefined") {
       audioFallbackInputRef.current?.click();
       return;
@@ -417,7 +440,7 @@ export default function ChatWindow({
       const recorder = chosenMime ? new window.MediaRecorder(stream, { mimeType: chosenMime }) : new window.MediaRecorder(stream);
 
       audioChunksRef.current = [];
-      shouldSendRecordingRef.current = false;
+      discardNextStopRef.current = false;
 
       recorder.ondataavailable = (evt) => {
         if (evt.data && evt.data.size > 0) {
@@ -425,27 +448,21 @@ export default function ChatWindow({
         }
       };
 
-      recorder.onstop = async () => {
-        const shouldSend = shouldSendRecordingRef.current;
+      recorder.onstop = () => {
+        const shouldDiscard = discardNextStopRef.current;
+        discardNextStopRef.current = false;
         const chunks = [...audioChunksRef.current];
         const mimeType = recorder.mimeType || chosenMime || "audio/webm";
-        stopRecordingCleanup();
+        stopRecordingStreamAndTimer();
 
-        if (!shouldSend || !chunks.length) return;
+        if (shouldDiscard || !chunks.length) return;
         const ext = mimeType.includes("mp4") ? "m4a" : mimeType.includes("ogg") ? "ogg" : "webm";
         const blob = new Blob(chunks, { type: mimeType });
         const voiceFile = new File([blob], `voice-message-${Date.now()}.${ext}`, { type: mimeType });
-
-        if (onUploadFile) {
-          try {
-            setIsUploadingVoice(true);
-            await onUploadFile(voiceFile, "");
-          } catch (uploadErr) {
-            console.error("Voice upload error:", uploadErr);
-          } finally {
-            setIsUploadingVoice(false);
-          }
-        }
+        const previewUrl = URL.createObjectURL(blob);
+        recordedAudioUrlRef.current = previewUrl;
+        setRecordedAudioFile(voiceFile);
+        setRecordedAudioUrl(previewUrl);
       };
 
       mediaRecorderRef.current = recorder;
@@ -456,7 +473,7 @@ export default function ChatWindow({
         setRecordingSeconds((s) => s + 1);
       }, 1000);
     } catch (err) {
-      stopRecordingCleanup();
+      stopRecordingStreamAndTimer();
       const result = await Swal.fire({
         title: "Microphone Access Needed",
         text: "Could not access microphone. Allow mic permission in your browser, or choose an audio file from your device.",
@@ -472,22 +489,52 @@ export default function ChatWindow({
     }
   };
 
-  const handleStopAndSendVoice = () => {
-    if (!mediaRecorderRef.current || mediaRecorderRef.current.state === "inactive") {
-      stopRecordingCleanup();
-      return;
-    }
-    shouldSendRecordingRef.current = true;
-    mediaRecorderRef.current.stop();
-  };
-
-  const handleCancelVoiceRecording = () => {
-    shouldSendRecordingRef.current = false;
+  const handleStopVoiceRecording = () => {
+    discardNextStopRef.current = false;
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       mediaRecorderRef.current.stop();
     } else {
-      stopRecordingCleanup();
+      stopRecordingStreamAndTimer();
     }
+  };
+
+  const handleSendVoiceRecording = async () => {
+    if (!recordedAudioFile || isRecordingAudio || isUploadingVoice || !onUploadFile) return;
+    try {
+      setIsUploadingVoice(true);
+      await onUploadFile(recordedAudioFile, "");
+      clearRecordedAudioPreview();
+      setIsVoicePanelOpen(false);
+      setRecordingSeconds(0);
+    } catch (uploadErr) {
+      console.error("Voice upload error:", uploadErr);
+    } finally {
+      setIsUploadingVoice(false);
+    }
+  };
+
+  const handleVoiceFallbackSelect = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    clearRecordedAudioPreview();
+    const previewUrl = URL.createObjectURL(file);
+    recordedAudioUrlRef.current = previewUrl;
+    setRecordedAudioFile(file);
+    setRecordedAudioUrl(previewUrl);
+    setIsVoicePanelOpen(true);
+  };
+
+  const handleCancelVoiceRecording = () => {
+    discardNextStopRef.current = true;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    } else {
+      stopRecordingStreamAndTimer();
+    }
+    clearRecordedAudioPreview();
+    setIsVoicePanelOpen(false);
+    setRecordingSeconds(0);
   };
 
   // WhatsApp Message Action Handlers
@@ -2786,7 +2833,7 @@ export default function ChatWindow({
           <input
             type="file"
             ref={audioFallbackInputRef}
-            onChange={handleLocalFileSelect}
+            onChange={handleVoiceFallbackSelect}
             style={{ display: "none" }}
             accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.opus,.amr,.webm"
           />
@@ -2953,33 +3000,109 @@ export default function ChatWindow({
           )}
 
           {/* WhatsApp-style Input Capsule (White Section) */}
-          <div className="msg-composer-capsule">
-            {isRecordingAudio ? (
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", padding: "4px 6px", gap: "10px" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#ef4444", fontWeight: 700, fontSize: "13px" }}>
-                  <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#ef4444", display: "inline-block" }} />
-                  <span>Recording voice... {formatDurationSeconds(recordingSeconds)}</span>
+          <div
+            className="msg-composer-capsule"
+            style={isVoicePanelOpen ? { borderRadius: "18px", padding: "8px 12px", alignItems: "stretch" } : undefined}
+          >
+            {isVoicePanelOpen ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px", width: "100%", minWidth: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", width: "100%" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "7px", color: isRecordingAudio ? "#ef4444" : "#334155", fontWeight: 700, fontSize: "12.5px" }}>
+                    <span
+                      style={{
+                        width: 9,
+                        height: 9,
+                        borderRadius: "50%",
+                        background: isRecordingAudio ? "#ef4444" : recordedAudioUrl ? "#10b981" : "#94a3b8",
+                        display: "inline-block",
+                        flexShrink: 0
+                      }}
+                    />
+                    <span>
+                      {isRecordingAudio
+                        ? `Recording ${formatDurationSeconds(recordingSeconds)}`
+                        : recordedAudioUrl
+                        ? `Recorded (${formatDurationSeconds(recordingSeconds)})`
+                        : "Voice Note Ready"}
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
+                    <button
+                      type="button"
+                      onClick={handleStartVoiceRecording}
+                      disabled={isRecordingAudio || isUploadingVoice}
+                      title={recordedAudioUrl ? "Re-record audio" : "Start recording"}
+                      style={{
+                        border: "1px solid #bbf7d0",
+                        background: isRecordingAudio || isUploadingVoice ? "#f1f5f9" : "#ecfdf5",
+                        color: isRecordingAudio || isUploadingVoice ? "#94a3b8" : "#059669",
+                        borderRadius: "8px",
+                        padding: "5px 10px",
+                        fontSize: "12px",
+                        fontWeight: 700,
+                        cursor: isRecordingAudio || isUploadingVoice ? "not-allowed" : "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "4px"
+                      }}
+                    >
+                      <Mic size={13} /> Start
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleStopVoiceRecording}
+                      disabled={!isRecordingAudio}
+                      title="Stop recording to preview audio"
+                      style={{
+                        border: "1px solid #fecaca",
+                        background: !isRecordingAudio ? "#f1f5f9" : "#fff1f2",
+                        color: !isRecordingAudio ? "#94a3b8" : "#e11d48",
+                        borderRadius: "8px",
+                        padding: "5px 10px",
+                        fontSize: "12px",
+                        fontWeight: 700,
+                        cursor: !isRecordingAudio ? "not-allowed" : "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "4px"
+                      }}
+                    >
+                      <Square size={12} fill={!isRecordingAudio ? "#94a3b8" : "#e11d48"} /> Stop
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCancelVoiceRecording}
+                      disabled={isUploadingVoice}
+                      title="Discard voice recording"
+                      style={{
+                        border: "1px solid #e2e8f0",
+                        background: "#f8fafc",
+                        color: "#475569",
+                        borderRadius: "8px",
+                        padding: "5px 9px",
+                        fontSize: "12px",
+                        fontWeight: 700,
+                        cursor: isUploadingVoice ? "not-allowed" : "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "4px"
+                      }}
+                    >
+                      <Trash2 size={13} /> Cancel
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleCancelVoiceRecording}
-                  title="Discard voice recording"
-                  style={{
-                    border: "1px solid #fecaca",
-                    background: "#fef2f2",
-                    color: "#dc2626",
-                    borderRadius: "8px",
-                    padding: "4px 10px",
-                    fontSize: "12px",
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "4px"
-                  }}
-                >
-                  <Trash2 size={13} /> Cancel
-                </button>
+
+                {recordedAudioUrl && (
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", width: "100%", minWidth: 0, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "4px 6px" }}>
+                    <audio
+                      controls
+                      src={recordedAudioUrl}
+                      preload="metadata"
+                      style={{ width: "100%", maxWidth: "100%", height: "34px", minWidth: 0 }}
+                    />
+                  </div>
+                )}
               </div>
             ) : (
               <>
@@ -3029,16 +3152,21 @@ export default function ChatWindow({
           <PagesButton
             className="msg-composer-action-circle-btn"
             onClick={
-              isRecordingAudio
-                ? handleStopAndSendVoice
+              isVoicePanelOpen
+                ? handleSendVoiceRecording
                 : inputText.trim()
                 ? handleSend
-                : handleStartVoiceRecording
+                : handleOpenVoiceRecorder
             }
-            disabled={isUploadingVoice}
+            disabled={isUploadingVoice || (isVoicePanelOpen && (isRecordingAudio || !recordedAudioFile))}
+            style={isVoicePanelOpen && (isRecordingAudio || !recordedAudioFile) ? { opacity: 0.45, cursor: "not-allowed" } : undefined}
             title={
-              isRecordingAudio
-                ? "Stop & Send Voice Message"
+              isVoicePanelOpen
+                ? isRecordingAudio
+                  ? "Click Stop first to preview audio before sending"
+                  : recordedAudioFile
+                  ? "Send Voice Message"
+                  : "Click Start and Stop to record audio first"
                 : inputText.trim()
                 ? "Send Message"
                 : "Record Voice Message"
@@ -3046,7 +3174,7 @@ export default function ChatWindow({
           >
             {isUploadingVoice ? (
               <Loader2 size={18} className="animate-spin" />
-            ) : isRecordingAudio || inputText.trim() ? (
+            ) : isVoicePanelOpen || inputText.trim() ? (
               <Send size={18} style={{ marginLeft: "2px" }} />
             ) : (
               <Mic size={20} />

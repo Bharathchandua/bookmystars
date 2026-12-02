@@ -441,3 +441,33 @@
     gap: 12px !important;
   }
 }
+
+@media (max-width: 640px) {
+  .prof-stats-bar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    width: 100% !important;
+    justify-content: stretch !important;
+    margin-top: 14px !important;
+  }
+
+  .prof-stat-box {
+    background: #f8fafc !important;
+    border: 1px solid #f1f5f9 !important;
+    border-radius: 10px !important;
+    padding: 10px 12px !important;
+    align-items: flex-start !important;
+    text-align: left !important;
+    min-width: 0 !important;
+  }
+
+  .prof-stat-val {
+    font-size: 17px !important;
+  }
+
+  .prof-stat-lbl {
+    white-space: normal !important;
+    line-height: 1.3 !important;
+  }
+}

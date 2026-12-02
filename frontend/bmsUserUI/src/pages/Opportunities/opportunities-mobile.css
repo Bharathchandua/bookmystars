@@ -473,3 +473,44 @@
     font-size: 12px !important;
   }
 }
+
+/* Prevent 3-column filter dropdown overlap and fix hero subtext readability on mobile */
+@media (max-width: 640px) {
+  .opp-filter-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  .opp-filter-select-wrap {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .opp-filter-select-wrap select {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    padding: 8px 10px !important;
+    font-size: 12px !important;
+    box-sizing: border-box !important;
+  }
+
+  .opp-clear-btn {
+    grid-column: span 2 !important;
+  }
+
+  .opp-hero-title {
+    font-size: 20px !important;
+  }
+
+  .opp-hero-sub {
+    font-size: 11.5px !important;
+    line-height: 1.45 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+}
