@@ -10,8 +10,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.example.bookmystars.dto.RatePackageRequest;
 import com.example.bookmystars.dto.RatePackageResponse;
+import com.example.bookmystars.model.AccessRequestStatus;
+import com.example.bookmystars.model.Profile;
 import com.example.bookmystars.model.RatePackage;
 import com.example.bookmystars.model.User;
+import com.example.bookmystars.repository.ProfileAccessRequestRepository;
+import com.example.bookmystars.repository.ProfileRepository;
 import com.example.bookmystars.repository.RatePackageRepository;
 import com.example.bookmystars.repository.UserRepository;
 
@@ -23,6 +27,8 @@ public class RatePackageService {
 
     private final RatePackageRepository ratePackageRepository;
     private final UserRepository userRepository;
+    private final ProfileRepository profileRepository;
+    private final ProfileAccessRequestRepository profileAccessRequestRepository;
 
 
     // =========================================================
@@ -79,17 +85,46 @@ public class RatePackageService {
     // GET PROFILE PACKAGES
     // =========================================================
 
-    public List<RatePackageResponse> getProfilePackages(
-            Long userId) {
+    public List<RatePackageResponse> getProfilePackages(Long userId) {
+        return getProfilePackages(userId, null);
+    }
 
-        // Make sure user exists
-        userRepository.findById(userId)
+    public List<RatePackageResponse> getProfilePackages(
+            Long userId,
+            Authentication authentication) {
+
+        User targetUser = userRepository.findById(userId)
                 .orElseThrow(() ->
                         new ResponseStatusException(
                                 HttpStatus.NOT_FOUND,
                                 "User not found"
                         )
                 );
+
+        Profile profile = profileRepository.findByUser(targetUser).orElse(null);
+        boolean isPrivate = profile != null && Boolean.TRUE.equals(profile.getIsPrivate());
+        if (isPrivate) {
+            boolean isOwner = authentication != null && authentication.isAuthenticated()
+                    && authentication.getName() != null
+                    && authentication.getName().equalsIgnoreCase(targetUser.getEmail());
+            boolean isAdmin = authentication != null && authentication.isAuthenticated()
+                    && authentication.getAuthorities() != null
+                    && authentication.getAuthorities().stream()
+                            .anyMatch(a -> a.getAuthority().toUpperCase().contains("ADMIN"));
+
+            if (!isOwner && !isAdmin) {
+                User requester = (authentication != null && authentication.isAuthenticated() && authentication.getName() != null)
+                        ? userRepository.findByEmail(authentication.getName()).orElse(null)
+                        : null;
+                boolean approved = requester != null && profileAccessRequestRepository
+                        .findByTalentAndRequester(targetUser, requester)
+                        .map(r -> r.getStatus() == AccessRequestStatus.APPROVED)
+                        .orElse(false);
+                if (!approved) {
+                    return java.util.Collections.emptyList();
+                }
+            }
+        }
 
         return ratePackageRepository
                 .findByUserIdOrderByIdAsc(userId)

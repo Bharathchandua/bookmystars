@@ -19,6 +19,7 @@ class ChatSocketService {
     this.client = null;
     this.connected = false;
     this.threadSubscriptions = new Map();
+    this.topicSubscriptions = new Map();
     this.presenceSubscriptions = new Set();
     this.reconnectTimeout = null;
   }
@@ -100,12 +101,30 @@ class ChatSocketService {
       this.client = null;
       this.connected = false;
       this.threadSubscriptions.clear();
+      this.topicSubscriptions.clear();
       this.presenceSubscriptions.clear();
     }
   }
 
   resubscribeAll() {
     if (!this.client || !this.connected) return;
+
+    // Resubscribe generic topics (e.g. /topic/profile/{userId})
+    this.topicSubscriptions.forEach((entry, topic) => {
+      try {
+        const sub = this.client.subscribe(topic, (message) => {
+          try {
+            const data = JSON.parse(message.body);
+            entry.callbacks.forEach((cb) => cb(data));
+          } catch (e) {
+            console.warn(`[STOMP] Error parsing message on ${topic}:`, e);
+          }
+        });
+        entry.sub = sub;
+      } catch (err) {
+        console.warn(`[STOMP] Resubscribe failed for ${topic}:`, err);
+      }
+    });
 
     // Resubscribe threads
     this.threadSubscriptions.forEach((subs, threadKey) => {
@@ -203,6 +222,54 @@ class ChatSocketService {
         this.threadSubscriptions.delete(canonical);
       }
     };
+  }
+
+  subscribeToTopic(topic, callback) {
+    if (!topic || typeof callback !== "function") return () => {};
+
+    let entry = this.topicSubscriptions.get(topic);
+    if (!entry) {
+      entry = { callbacks: new Set(), sub: null };
+      this.topicSubscriptions.set(topic, entry);
+
+      if (this.client && this.connected) {
+        try {
+          entry.sub = this.client.subscribe(topic, (message) => {
+            try {
+              const data = JSON.parse(message.body);
+              entry.callbacks.forEach((cb) => cb(data));
+            } catch (e) {
+              console.warn(`[STOMP] Error parsing message on ${topic}:`, e);
+            }
+          });
+        } catch (err) {
+          console.warn(`[STOMP] Subscribe failed for ${topic}:`, err);
+        }
+      }
+    }
+
+    entry.callbacks.add(callback);
+
+    if (!this.connected) {
+      this.connect();
+    }
+
+    return () => {
+      entry.callbacks.delete(callback);
+      if (entry.callbacks.size === 0) {
+        if (entry.sub) {
+          try {
+            entry.sub.unsubscribe();
+          } catch (ignored) {}
+        }
+        this.topicSubscriptions.delete(topic);
+      }
+    };
+  }
+
+  subscribeToProfile(userId, callback) {
+    if (!userId || typeof callback !== "function") return () => {};
+    return this.subscribeToTopic(`/topic/profile/${userId}`, callback);
   }
 
   subscribeToPresence(callback) {

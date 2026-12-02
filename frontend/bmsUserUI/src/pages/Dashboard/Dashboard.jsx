@@ -38,6 +38,7 @@ import {
   showWarning
 } from "../../shared/utils/alert";
 import { getPublicProfileUrl } from "../../shared/utils/formatters";
+import { emitLiveSync, onLiveSync } from "../../shared/utils/liveSync";
 import {
   MapPin,
   Languages,
@@ -835,6 +836,11 @@ export default function Dashboard() {
     const handleProfileUpdated = () => {
       loadDashUser();
     };
+    const unsubPrivacySync = onLiveSync("profile_privacy_updated", (detail) => {
+      if (typeof detail?.isPrivate !== "undefined") {
+        setIsPrivate(Boolean(detail.isPrivate));
+      }
+    }, { triggerOnFocus: false });
 
     window.addEventListener("profile_photo_updated", handlePhotoUpdated);
     window.addEventListener("opportunity_created", handleOppUpdated);
@@ -843,6 +849,7 @@ export default function Dashboard() {
     window.addEventListener("profile_updated", handleProfileUpdated);
 
     return () => {
+      unsubPrivacySync();
       window.removeEventListener("profile_photo_updated", handlePhotoUpdated);
       window.removeEventListener("skills_updated", handleSkillsUpdated);
       window.removeEventListener("opportunity_created", handleOppUpdated);
@@ -864,6 +871,10 @@ export default function Dashboard() {
           isPrivate: newStatus
         }));
       }
+      emitLiveSync("profile_privacy_updated", {
+        userId: storedUser?.userId || storedUser?.id,
+        isPrivate: newStatus
+      });
       showSuccess("Privacy Updated", `Your account is now set to ${newStatus ? "Private" : "Public"}.`);
     } catch (err) {
       setIsPrivate(!newStatus); // rollback
@@ -890,6 +901,7 @@ export default function Dashboard() {
           available: newStatus
         }));
       }
+      emitLiveSync("profile_updated", { userId: storedUser?.userId || storedUser?.id });
       showSuccess(
         "Availability Updated",
         newStatus
@@ -909,6 +921,7 @@ export default function Dashboard() {
       setActionInProgressId(requestId);
       const updated = await respondToProfileAccessRequest(requestId, approved);
       setAccessRequests(prev => prev.map(r => r.id === requestId ? updated : r));
+      emitLiveSync("profile_access_updated", { userId: storedUser?.userId || storedUser?.id, requestId, approved });
       showSuccess("Access Request", `Profile access has been ${approved ? "Approved" : "Declined"}.`);
     } catch (err) {
       showError("Action Failed", err.message || "Failed to update access request.");

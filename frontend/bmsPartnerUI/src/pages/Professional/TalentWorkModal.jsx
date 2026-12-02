@@ -6,7 +6,7 @@
 import { useState, useEffect } from "react";
 import { 
   X, Image as ImageIcon, Film, Award, Ruler, ExternalLink, 
-  MapPin, IndianRupee, Play, Loader2, Sparkles, Calendar, CheckCircle2
+  MapPin, IndianRupee, Play, Loader2, Sparkles, Calendar, CheckCircle2, Lock
 } from "lucide-react";
 import { getPublicUserProfile } from "../../features/bms/api/profile/profileApi";
 import { getFullImageUrl } from "../../features/bms/api/media/portfolioApi";
@@ -56,10 +56,11 @@ export default function TalentWorkModal({ isOpen, onClose, talent, onOpenBooking
   if (!isOpen || !talent) return null;
 
   const isPrivate = Boolean(profileData?.isPrivate ?? talent?.isPrivate);
+  const isLocked = Boolean(isPrivate && profileData?.accessStatus !== "APPROVED" && profileData?.accessStatus !== "PUBLIC");
 
-  const photos = profileData?.portfolio || profileData?.portfolioPhotos || [];
-  const videos = profileData?.videos || [];
-  const credits = profileData?.workExperiences || profileData?.actingCredits || [];
+  const photos = isLocked ? [] : (profileData?.portfolio || profileData?.portfolioPhotos || []);
+  const videos = isLocked ? [] : (profileData?.videos || []);
+  const credits = isLocked ? [] : (profileData?.workExperiences || profileData?.actingCredits || []);
   const user = profileData?.profile || profileData?.user || talent;
   const profile = profileData?.profile || {};
 
@@ -90,15 +91,15 @@ export default function TalentWorkModal({ isOpen, onClose, talent, onOpenBooking
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            {(talent.profilePhoto || talent.profilePhotoUrl || profile.profilePhoto) ? (
+            {!isLocked && (talent.profilePhoto || talent.profilePhotoUrl || profile.profilePhoto) ? (
               <img 
                 src={getFullImageUrl(talent.profilePhoto || talent.profilePhotoUrl || profile.profilePhoto)} 
                 alt={talent.fullName} 
                 style={{ width: 50, height: 50, borderRadius: "50%", objectFit: "cover", border: "2px solid rgba(255,255,255,0.3)" }} 
               />
             ) : (
-              <div style={{ width: 50, height: 50, borderRadius: "50%", background: "#6366f1", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 18 }}>
-                {talent.fullName?.charAt(0) || "T"}
+              <div style={{ width: 50, height: 50, borderRadius: "50%", background: isLocked ? "#312e81" : "#6366f1", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 18 }}>
+                {isLocked ? <Lock size={20} /> : (talent.fullName?.charAt(0) || "T")}
               </div>
             )}
             <div>
@@ -118,7 +119,7 @@ export default function TalentWorkModal({ isOpen, onClose, talent, onOpenBooking
               <div style={{ display: "flex", gap: 12, marginTop: 4, fontSize: 12, color: "#cbd5e1" }}>
                 {(talent.profileType || profile.workType) && <span>🎭 {talent.profileType || profile.workType}</span>}
                 {(talent.location || talent.city || profile.location) && <span>📍 {talent.location || talent.city || profile.location}</span>}
-                {(talent.dayRate || profile.dayRate) && <span>💰 ₹{talent.dayRate || profile.dayRate}/day</span>}
+                {!isLocked && (talent.dayRate || profile.dayRate) && <span>💰 ₹{talent.dayRate || profile.dayRate}/day</span>}
               </div>
             </div>
           </div>
@@ -221,6 +222,24 @@ export default function TalentWorkModal({ isOpen, onClose, talent, onOpenBooking
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: 280 }}>
               <Loader2 size={36} className="animate-spin" style={{ color: "#4f46e5", marginBottom: 12 }} />
               <p style={{ color: "#64748b", fontSize: 14 }}>Loading artist's portfolio & media files...</p>
+            </div>
+          ) : isLocked ? (
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", minHeight: 280, padding: "24px 16px" }}>
+              <div style={{ width: 64, height: 64, borderRadius: "50%", background: "#f5f3ff", color: "#7c3aed", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 14, border: "1px solid #ddd6fe" }}>
+                <Lock size={28} />
+              </div>
+              <h4 style={{ margin: "0 0 8px 0", fontSize: 18, fontWeight: 800, color: "#0f172a" }}>This Account is Private</h4>
+              <p style={{ margin: "0 0 18px 0", fontSize: 13.5, color: "#64748b", maxWidth: 420, lineHeight: 1.5 }}>
+                {talent.fullName} has set their portfolio to Private. Open their profile page to request viewing access before viewing photos, videos, or physical stats.
+              </p>
+              <a
+                href={getPublicProfileUrl(talent.userId)}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "#e91e8c", color: "#ffffff", padding: "10px 20px", borderRadius: 10, fontSize: 13, fontWeight: 700, textDecoration: "none" }}
+              >
+                <Lock size={14} /> Open Profile to Request Access
+              </a>
             </div>
           ) : (
             <>

@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useState, useEffect, useCallback } from "react";
+import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
 import {
   MapPin, Calendar, Globe, Briefcase, Star,
   Play, CheckCircle2, Share2, ArrowLeft, ExternalLink,
   ChevronRight, Film, Image as ImageIcon, Ruler, Award, X, Menu,
-  Music, FileText, Download, Lock, Unlock, Clock, UserCheck, Shield
+  Music, FileText, Download, Lock, Unlock, Clock, UserCheck, Shield, Eye
 } from "lucide-react";
 import { getPublicUserProfile, requestProfileAccess } from "../../features/bms/api/profile/profileApi";
 import { getUserRatePackages } from "../../features/bms/api/profile/ratesApi";
@@ -13,6 +13,8 @@ import { getStoredUser } from "../../features/bms/api/auth/authApi";
 import { getFullImageUrl } from "../../features/bms/api/media/portfolioApi";
 import { showSuccess, showError, showWarning } from "../../shared/utils/alert";
 import { getPublicProfileUrl } from "../../shared/utils/formatters";
+import chatSocket from "../../features/bms/services/chatSocket";
+import { onLiveSync } from "../../shared/utils/liveSync";
 import ConnectRequestModal from "../Talents/ConnectRequestModal.jsx";
 
 function getYoutubeThumb(url) {
@@ -29,12 +31,14 @@ function getYoutubeEmbedUrl(url) {
 
 export default function PublicProfile() {
   const { userId } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [data, setData] = useState(null);
   const [ratePackages, setRatePackages] = useState([]);
+  const [previewAsVisitor, setPreviewAsVisitor] = useState(() => searchParams.get("preview") === "visitor");
 
   // Modals for viewer
   const [activePhoto, setActivePhoto] = useState(null);
@@ -48,6 +52,8 @@ export default function PublicProfile() {
   const [requestSending, setRequestSending] = useState(false);
   const [requestSuccess, setRequestSuccess] = useState(false);
   const storedUser = getStoredUser();
+  const myUserId = storedUser?.userId || storedUser?.id;
+  const isOwner = Boolean(myUserId && String(myUserId) === String(userId));
   const [requestForm, setRequestForm] = useState({
     name: storedUser?.fullName || "",
     email: storedUser?.email || localStorage.getItem("bms_viewer_request_email") || "",
@@ -55,33 +61,62 @@ export default function PublicProfile() {
     message: ""
   });
 
-  useEffect(() => {
-    async function loadData() {
-      try {
-        setLoading(true);
-        const viewerEmail = localStorage.getItem("bms_viewer_request_email") || storedUser?.email;
-        const res = await getPublicUserProfile(userId, viewerEmail);
-        setData(res);
-        const hasAuthToken = Boolean(
-          sessionStorage.getItem("bms_token") || localStorage.getItem("bms_token")
-        );
-        const canViewDetails = !res?.isPrivate || res?.accessStatus === "APPROVED" || res?.accessStatus === "PUBLIC";
-        if (hasAuthToken && canViewDetails) {
-          const pkgList = await getUserRatePackages(userId);
-          setRatePackages(Array.isArray(pkgList) ? pkgList : []);
-        } else {
-          setRatePackages([]);
-        }
-      } catch (err) {
-        setError(err.message || "Unable to load talent profile");
-      } finally {
-        setLoading(false);
+  const loadData = useCallback(async (silent = false) => {
+    if (!userId) return;
+    try {
+      if (!silent) setLoading(true);
+      const viewerEmail = localStorage.getItem("bms_viewer_request_email") || storedUser?.email;
+      const previewParam = previewAsVisitor ? "visitor" : undefined;
+      const res = await getPublicUserProfile(userId, viewerEmail, previewParam);
+      setData(res);
+      setError(null);
+      const hasAuthToken = Boolean(
+        sessionStorage.getItem("bms_token") || localStorage.getItem("bms_token")
+      );
+      const canViewDetails = !res?.isPrivate || res?.accessStatus === "APPROVED" || res?.accessStatus === "PUBLIC";
+      if (!canViewDetails) {
+        setActivePhoto(null);
+        setActiveVideo(null);
+        setRatePackages([]);
+      } else if (hasAuthToken && !previewAsVisitor) {
+        const pkgList = await getUserRatePackages(userId);
+        setRatePackages(Array.isArray(pkgList) ? pkgList : []);
+      } else {
+        setRatePackages([]);
       }
+    } catch (err) {
+      if (!silent) {
+        setError(err.message || "Unable to load talent profile");
+      }
+    } finally {
+      if (!silent) setLoading(false);
     }
-    if (userId) {
-      loadData();
-    }
-  }, [userId]);
+  }, [userId, previewAsVisitor, storedUser?.email]);
+
+  useEffect(() => {
+    loadData(false);
+  }, [loadData]);
+
+  // Real-time live updates (WebSocket push + BroadcastChannel cross-tab + 4s gentle fallback heartbeat)
+  useEffect(() => {
+    if (!userId) return;
+    const unsubSocket = chatSocket.subscribeToProfile(userId, () => {
+      loadData(true);
+    });
+    const unsubLiveSync = onLiveSync(
+      ["profile_privacy_updated", "profile_updated", "profile_access_updated"],
+      (detail) => {
+        if (!detail?.userId || String(detail.userId) === String(userId)) {
+          loadData(true);
+        }
+      },
+      { pollIntervalMs: 4000, triggerOnFocus: true }
+    );
+    return () => {
+      unsubSocket();
+      unsubLiveSync();
+    };
+  }, [userId, loadData]);
 
   const handleShare = () => {
     const shareLink = getPublicProfileUrl(userId);
@@ -240,16 +275,48 @@ export default function PublicProfile() {
       </header>
 
       {/* ── TALENT BANNER NOTICE ── */}
-      <div style={{ backgroundColor: "#fdf2f8", borderBottom: "1px solid #fbcfe8", padding: "10px 20px", textAlign: "center" }}>
-        <p style={{ margin: 0, fontSize: "13px", color: "#9d174d", fontWeight: "500" }}>
-          Viewing official public profile of <strong>{profile.fullName}</strong>. To contact, send scripts, or check availability,{" "}
-          <button
-            onClick={handleCommunicate}
-            style={{ background: "none", border: "none", color: "#e91e8c", fontWeight: "700", textDecoration: "underline", cursor: "pointer", padding: 0 }}
-          >
-            connect on Book My Stars
-          </button>.
-        </p>
+      <div style={{ backgroundColor: isLocked ? "#f5f3ff" : "#fdf2f8", borderBottom: isLocked ? "1px solid #ddd6fe" : "1px solid #fbcfe8", padding: "10px 16px", textAlign: "center" }}>
+        <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "center", gap: "12px", flexWrap: "wrap" }}>
+          <p style={{ margin: 0, fontSize: "13px", color: isLocked ? "#5b21b6" : "#9d174d", fontWeight: "500" }}>
+            {isLocked ? (
+              <>
+                Viewing <strong>{profile.fullName}</strong>’s private profile. Request access below to view portfolio and media.
+              </>
+            ) : (
+              <>
+                Viewing official public profile of <strong>{profile.fullName}</strong>. To contact, send scripts, or check availability,{" "}
+                <button
+                  onClick={handleCommunicate}
+                  style={{ background: "none", border: "none", color: "#e91e8c", fontWeight: "700", textDecoration: "underline", cursor: "pointer", padding: 0 }}
+                >
+                  connect on Book My Stars
+                </button>.
+              </>
+            )}
+          </p>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => setPreviewAsVisitor(prev => !prev)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+                padding: "4px 12px",
+                borderRadius: "999px",
+                border: previewAsVisitor ? "1px solid #7c3aed" : "1px solid #cbd5e1",
+                background: previewAsVisitor ? "#7c3aed" : "#ffffff",
+                color: previewAsVisitor ? "#ffffff" : "#334155",
+                fontSize: "11.5px",
+                fontWeight: "700",
+                cursor: "pointer"
+              }}
+            >
+              <Eye size={13} />
+              <span>{previewAsVisitor ? "Exit Visitor Preview" : "Preview as Visitor"}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* ── MAIN CONTENT CONTAINER ── */}

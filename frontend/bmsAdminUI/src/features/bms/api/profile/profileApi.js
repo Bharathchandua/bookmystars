@@ -85,8 +85,12 @@ export async function uploadProfilePhoto(fileOrBlob) {
 /**
  * Fetch a user's full public profile by userId
  */
-export async function getPublicUserProfile(userId, viewerEmail) {
-  const query = viewerEmail ? `?viewerEmail=${encodeURIComponent(viewerEmail)}` : "";
+export async function getPublicUserProfile(userId, viewerEmail, previewAs) {
+  const params = new URLSearchParams();
+  if (viewerEmail) params.set("viewerEmail", viewerEmail);
+  if (previewAs) params.set("previewAs", previewAs);
+  const qs = params.toString();
+  const query = qs ? `?${qs}` : "";
   try {
     const response = await apiClient.get(`/profile/public/${userId}${query}`);
     return response.data;

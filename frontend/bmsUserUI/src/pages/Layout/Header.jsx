@@ -21,6 +21,7 @@ import {
 } from "../../features/bms/api";
 import { getMyCastingApplications } from "../../features/bms/api/opportunities/castingApplicationsApi";
 import { showSuccess, showError } from "../../shared/utils/alert";
+import { emitLiveSync } from "../../shared/utils/liveSync";
 
 export default function Header({ 
   toggleSidebar, 
@@ -293,6 +294,7 @@ export default function Header({
         prev.map(r => r.id === requestId ? { ...r, status: approved ? "APPROVED" : "REJECTED" } : r)
       );
       window.dispatchEvent(new Event("booking_status_updated"));
+      emitLiveSync("profile_access_updated", { requestId, approved });
       showSuccess("Access Request", `Profile access has been ${approved ? "Approved" : "Declined"}.`);
     } catch (err) {
       showError("Access Action Failed", err.message || "Failed to respond to access request.");

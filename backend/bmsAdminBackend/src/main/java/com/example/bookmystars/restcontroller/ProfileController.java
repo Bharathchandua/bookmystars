@@ -38,8 +38,9 @@ public class ProfileController {
     public ResponseEntity<PublicProfileResponse> getPublicProfile(
             @PathVariable Long userId,
             Authentication authentication,
-            @RequestParam(value = "viewerEmail", required = false) String viewerEmail) {
-        return ResponseEntity.ok(profileService.getPublicProfile(userId, authentication, viewerEmail));
+            @RequestParam(value = "viewerEmail", required = false) String viewerEmail,
+            @RequestParam(value = "previewAs", required = false) String previewAs) {
+        return ResponseEntity.ok(profileService.getPublicProfile(userId, authentication, viewerEmail, previewAs));
     }
 
     @PatchMapping("/privacy")

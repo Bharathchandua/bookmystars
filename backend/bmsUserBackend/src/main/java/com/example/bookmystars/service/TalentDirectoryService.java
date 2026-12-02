@@ -123,17 +123,37 @@ public class TalentDirectoryService {
                         ? profile.getYearsExperience()
                         : (user.getAccountType() == AccountType.PROFESSIONAL ? 5 : 2);
 
+                boolean isPrivate = profile != null && Boolean.TRUE.equals(profile.getIsPrivate());
+
                 String primProf = (user.getPrimaryProfession() != null && !user.getPrimaryProfession().isBlank())
                         ? user.getPrimaryProfession()
                         : (profile != null && profile.getPrimaryProfession() != null && !profile.getPrimaryProfession().isBlank()
                                 ? profile.getPrimaryProfession()
                                 : customProf);
 
+                if (isPrivate) {
+                    return TalentSummaryResponse.builder()
+                            .userId(user.getId())
+                            .fullName(user.getFullName())
+                            .stageName(stage)
+                            .email(null)
+                            .profilePhoto(null)
+                            .profileTypes(user.getProfileTypes())
+                            .customProfession(customProf)
+                            .primaryProfession(primProf)
+                            .location(location)
+                            .workType(workType)
+                            .isPrivate(true)
+                            .upcomingSlots(java.util.Collections.emptyList())
+                            .portfolioPhotos(java.util.Collections.emptyList())
+                            .build();
+                }
+
                 return TalentSummaryResponse.builder()
                         .userId(user.getId())
                         .fullName(user.getFullName())
                         .stageName(stage)
-                        .email(user.getEmail())
+                        .email(null)
                         .profilePhoto(photo)
                         .profileTypes(user.getProfileTypes())
                         .customProfession(customProf)
@@ -143,7 +163,7 @@ public class TalentDirectoryService {
                         .yearsExperience(exp)
                         .workType(workType)
                         .about(about)
-                        .isPrivate(profile != null ? Boolean.TRUE.equals(profile.getIsPrivate()) : false)
+                        .isPrivate(false)
                         .upcomingSlots(slots)
                         .portfolioPhotos(realPhotos)
                         .height(cleanHeight)

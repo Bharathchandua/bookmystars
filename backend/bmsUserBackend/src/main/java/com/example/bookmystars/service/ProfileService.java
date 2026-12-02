@@ -31,6 +31,85 @@ public class ProfileService {
     private final UserDocumentRepository userDocumentRepository;
     private final ProfileAccessRequestRepository profileAccessRequestRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate;
+
+    private void broadcastProfileEvent(
+            Long userId,
+            Boolean isPrivate,
+            String eventType,
+            Long requesterId,
+            String requesterEmail,
+            String accessStatus) {
+        if (messagingTemplate == null || userId == null) return;
+        try {
+            java.util.Map<String, Object> payload = new java.util.HashMap<>();
+            payload.put("type", eventType);
+            payload.put("userId", userId);
+            payload.put("isPrivate", Boolean.TRUE.equals(isPrivate));
+            if (requesterId != null) payload.put("requesterId", requesterId);
+            if (requesterEmail != null) payload.put("requesterEmail", requesterEmail);
+            if (accessStatus != null) payload.put("accessStatus", accessStatus);
+            payload.put("timestamp", System.currentTimeMillis());
+            messagingTemplate.convertAndSend("/topic/profile/" + userId, (Object) payload);
+            messagingTemplate.convertAndSend("/topic/profile-updates", (Object) payload);
+        } catch (Exception ignored) {}
+    }
+
+    private boolean isPublicPortfolioDocument(UserDocument d) {
+        String cat = d.getCategory() != null ? d.getCategory().toLowerCase() : "";
+        String title = d.getTitle() != null ? d.getTitle().toLowerCase() : "";
+        String combined = cat + " " + title;
+        return !combined.contains("kyc")
+                && !combined.contains("aadhar")
+                && !combined.contains("aadhaar")
+                && !combined.contains("pan card")
+                && !combined.matches(".*\\bpan\\b.*")
+                && !combined.contains("passport")
+                && !combined.contains("id proof")
+                && !combined.contains("identity")
+                && !combined.contains("driving")
+                && !combined.contains("licen")
+                && !combined.contains("bank")
+                && !combined.contains("govt")
+                && !combined.contains("government")
+                && !combined.contains("private");
+    }
+
+    private ProfileResponse buildSanitizedPublicProfileResponse(User user, Profile profile, boolean isPrivate) {
+        return ProfileResponse.builder()
+                .id(user.getId())
+                .accountType(user.getAccountType())
+                .fullName(user.getFullName())
+                .stageName(user.getStageName())
+                // Strict privacy hygiene: never leak email, mobileNumber, dateOfBirth, or internal flags on public showcase
+                .gender(user.getGender())
+                .location(user.getLocation())
+                .profileTypes(user.getProfileTypes())
+                .profilePhoto(profile.getProfilePhoto())
+                .about(profile.getAbout())
+                .languages(profile.getLanguages())
+                .actingLanguages(profile.getActingLanguages())
+                .talentCategory(profile.getTalentCategory())
+                .workType(profile.getWorkType())
+                .dayRate(profile.getDayRate())
+                .yearsExperience(profile.getYearsExperience())
+                .projectsCompleted(profile.getProjectsCompleted())
+                .brandsWorked(profile.getBrandsWorked())
+                .magazineFeatures(profile.getMagazineFeatures())
+                .available(profile.getAvailable())
+                .openForNewProjects(profile.getOpenForNewProjects())
+                .nextAvailableFrom(profile.getNextAvailableFrom())
+                .memberSince(profile.getMemberSince())
+                .isApproved(user.getIsApproved())
+                .verificationStatus(user.getVerificationStatus())
+                .isPrivate(isPrivate)
+                .customProfession(profile.getCustomProfession() != null ? profile.getCustomProfession() : user.getCustomProfession())
+                .primaryProfession(profile.getPrimaryProfession() != null ? profile.getPrimaryProfession() : user.getPrimaryProfession())
+                .skills(profile.getSkills() != null ? new java.util.HashSet<>(profile.getSkills()) : java.util.Collections.emptySet())
+                .build();
+    }
+
     public ShareResponse getShareProfileInfo(String email, String origin) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
@@ -84,10 +163,14 @@ public class ProfileService {
     }
 
     public PublicProfileResponse getPublicProfile(Long userId) {
-        return getPublicProfile(userId, null, null);
+        return getPublicProfile(userId, null, null, null);
     }
 
     public PublicProfileResponse getPublicProfile(Long userId, org.springframework.security.core.Authentication authentication, String viewerEmail) {
+        return getPublicProfile(userId, authentication, viewerEmail, null);
+    }
+
+    public PublicProfileResponse getPublicProfile(Long userId, org.springframework.security.core.Authentication authentication, String viewerEmail, String previewAs) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
@@ -106,35 +189,35 @@ public class ProfileService {
                         .build());
 
         boolean isPrivate = Boolean.TRUE.equals(profile.getIsPrivate());
+        boolean forceVisitorPreview = "visitor".equalsIgnoreCase(previewAs) || "public".equalsIgnoreCase(previewAs);
         String accessStatus = "PUBLIC";
 
         if (isPrivate) {
-            // Check if viewer is the profile owner or a casting professional
-            boolean isOwner = authentication != null && authentication.isAuthenticated() &&
-                    authentication.getName() != null &&
-                    authentication.getName().equalsIgnoreCase(user.getEmail());
+            boolean isOwner = !forceVisitorPreview
+                    && authentication != null
+                    && authentication.isAuthenticated()
+                    && authentication.getName() != null
+                    && authentication.getName().equalsIgnoreCase(user.getEmail());
 
-            boolean isProfessional = false;
-            User requester = null;
-            if (authentication != null && authentication.isAuthenticated() && authentication.getName() != null) {
-                requester = userRepository.findByEmail(authentication.getName()).orElse(null);
-                if (requester != null && requester.getAccountType() == AccountType.PROFESSIONAL) {
-                    isProfessional = true;
-                }
-            }
+            boolean isAdmin = !forceVisitorPreview
+                    && authentication != null
+                    && authentication.isAuthenticated()
+                    && authentication.getAuthorities() != null
+                    && authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().toUpperCase().contains("ADMIN"));
 
-            boolean isAdmin = authentication != null && authentication.isAuthenticated() &&
-                    authentication.getAuthorities() != null &&
-                    authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().toUpperCase().contains("ADMIN"));
-
-            if (isOwner || isProfessional || isAdmin) {
+            if (isOwner || isAdmin) {
                 accessStatus = "APPROVED";
             } else {
+                User requester = null;
+                if (!forceVisitorPreview && authentication != null && authentication.isAuthenticated() && authentication.getName() != null) {
+                    requester = userRepository.findByEmail(authentication.getName()).orElse(null);
+                }
+
                 ProfileAccessRequest req = null;
                 if (requester != null) {
                     req = profileAccessRequestRepository.findByTalentAndRequester(user, requester).orElse(null);
                 }
-                if (req == null && viewerEmail != null && !viewerEmail.isBlank()) {
+                if (req == null && !forceVisitorPreview && viewerEmail != null && !viewerEmail.isBlank()) {
                     req = profileAccessRequestRepository.findByTalentAndRequesterEmailIgnoreCase(user, viewerEmail.trim()).orElse(null);
                 }
 
@@ -152,9 +235,7 @@ public class ProfileService {
             }
         }
 
-        ProfileResponse profileResponse = buildProfileResponse(user, profile);
-
-        // If locked/pending/rejected, mask all private content (portfolio, videos, measurements, etc.)
+        // If locked/pending/rejected, mask all private content (avatar, bio, portfolio, videos, measurements, docs, etc.)
         if ("LOCKED".equals(accessStatus) || "PENDING".equals(accessStatus) || "REJECTED".equals(accessStatus)) {
             return PublicProfileResponse.builder()
                     .profile(ProfileResponse.builder()
@@ -166,7 +247,7 @@ public class ProfileService {
                             .profileTypes(user.getProfileTypes())
                             .customProfession(profile.getCustomProfession() != null ? profile.getCustomProfession() : user.getCustomProfession())
                             .primaryProfession(profile.getPrimaryProfession() != null ? profile.getPrimaryProfession() : user.getPrimaryProfession())
-                            .profilePhoto(profile.getProfilePhoto())
+                            .profilePhoto(null)
                             .isPrivate(true)
                             .build())
                     .portfolio(java.util.Collections.emptyList())
@@ -179,6 +260,8 @@ public class ProfileService {
                     .accessStatus(accessStatus)
                     .build();
         }
+
+        ProfileResponse profileResponse = buildSanitizedPublicProfileResponse(user, profile, isPrivate);
 
         // Full public or approved view
         List<PortfolioResponse> portfolio = portfolioRepository.findByUser(user).stream()
@@ -254,6 +337,7 @@ public class ProfileService {
                 .collect(Collectors.toList());
 
         List<DocumentResponse> documents = userDocumentRepository.findByUser(user).stream()
+                .filter(this::isPublicPortfolioDocument)
                 .map(d -> DocumentResponse.builder()
                         .id(d.getId())
                         .title(d.getTitle())
@@ -406,6 +490,7 @@ public class ProfileService {
             }
         }
         profileRepository.save(profile);
+        broadcastProfileEvent(user.getId(), profile.getIsPrivate(), "PROFILE_UPDATED", null, null, null);
 
         return buildProfileResponse(user, profile);
     }
@@ -452,6 +537,7 @@ public class ProfileService {
                 .createdAt(java.time.LocalDateTime.now())
                 .build();
         portfolioRepository.save(headshot);
+        broadcastProfileEvent(user.getId(), profile.getIsPrivate(), "PROFILE_UPDATED", null, null, null);
 
         return buildProfileResponse(user, profile);
     }
@@ -516,6 +602,7 @@ public class ProfileService {
 
         profile.setIsPrivate(Boolean.TRUE.equals(isPrivate));
         Profile saved = profileRepository.save(profile);
+        broadcastProfileEvent(user.getId(), saved.getIsPrivate(), "PRIVACY_UPDATED", null, null, null);
         return buildProfileResponse(user, saved);
     }
 
@@ -540,6 +627,7 @@ public class ProfileService {
         profile.setAvailable(isAvail);
         profile.setOpenForNewProjects(isAvail);
         Profile saved = profileRepository.save(profile);
+        broadcastProfileEvent(user.getId(), saved.getIsPrivate(), "PROFILE_UPDATED", null, null, null);
         return buildProfileResponse(user, saved);
     }
 
@@ -653,6 +741,15 @@ public class ProfileService {
 
         request.setStatus(approved ? AccessRequestStatus.APPROVED : AccessRequestStatus.REJECTED);
         ProfileAccessRequest updated = profileAccessRequestRepository.save(request);
+        Profile talentProfile = profileRepository.findByUser(talent).orElse(null);
+        broadcastProfileEvent(
+                talent.getId(),
+                talentProfile != null ? talentProfile.getIsPrivate() : Boolean.TRUE,
+                "ACCESS_REQUEST_UPDATED",
+                updated.getRequester() != null ? updated.getRequester().getId() : null,
+                updated.getRequesterEmail(),
+                updated.getStatus() != null ? updated.getStatus().name() : null
+        );
 
         return ProfileAccessRequestDto.builder()
                 .id(updated.getId())

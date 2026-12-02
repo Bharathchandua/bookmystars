@@ -32,6 +32,7 @@ import {
 import chatSocket from "../../features/bms/services/chatSocket.js";
 import { API_BASE_URL } from "../../shared/services/BaseUrl";
 import { showSuccess, showError } from "../../shared/utils/alert";
+import { emitLiveSync } from "../../shared/utils/liveSync";
 import "./messages.css";
 import "./messages-mobile.css";
 
@@ -1313,6 +1314,7 @@ export default function Messages() {
   const handleRespondAccessRequest = async (requestId, approved) => {
     try {
       await respondToProfileAccessRequest(requestId, approved);
+      emitLiveSync("profile_access_updated", { userId: currentUserId, requestId, approved });
       const newStatus = approved ? "APPROVED" : "REJECTED";
       const chatId = `req-${requestId}`;
 

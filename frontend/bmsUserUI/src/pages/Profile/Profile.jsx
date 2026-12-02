@@ -51,6 +51,7 @@ import {
   showWarning
 } from "../../shared/utils/alert";
 import { getPublicProfileUrl } from "../../shared/utils/formatters";
+import { emitLiveSync, onLiveSync } from "../../shared/utils/liveSync";
 
 const TABS = ["Overview", "Portfolio", "Work Experience", "Measurements", "Videos", "Reviews", "Availability", "Rates"];
 
@@ -1199,9 +1200,15 @@ export default function Profile() {
     const handleProfileUpdated = () => {
       fetchProfile();
     };
+    const unsubPrivacySync = onLiveSync("profile_privacy_updated", (detail) => {
+      if (typeof detail?.isPrivate !== "undefined") {
+        setIsPrivate(Boolean(detail.isPrivate));
+      }
+    }, { triggerOnFocus: false });
     window.addEventListener("profile_updated", handleProfileUpdated);
 
     return () => {
+      unsubPrivacySync();
       window.removeEventListener("skills_updated", handleSkillsUpdated);
       window.removeEventListener("profile_updated", handleProfileUpdated);
     };
@@ -1340,6 +1347,10 @@ export default function Profile() {
           isPrivate: newStatus
         }));
       }
+      emitLiveSync("profile_privacy_updated", {
+        userId: storedUser?.userId || storedUser?.id || profile?.id,
+        isPrivate: newStatus
+      });
       showSuccess("Privacy Updated", `Your account is now set to ${newStatus ? "Private" : "Public"}.`);
     } catch (err) {
       setIsPrivate(!newStatus);
@@ -1385,6 +1396,10 @@ export default function Profile() {
       try {
         await updateProfilePrivacy(updatedData.isPrivate);
         setIsPrivate(updatedData.isPrivate);
+        emitLiveSync("profile_privacy_updated", {
+          userId: storedUser?.userId || storedUser?.id || profile?.id,
+          isPrivate: updatedData.isPrivate
+        });
       } catch (err) {
         console.error("Failed to update privacy:", err);
       }
@@ -1453,6 +1468,7 @@ export default function Profile() {
         }));
       }
       showSuccess("Profile Updated!", "Your profile information has been saved successfully.");
+      emitLiveSync("profile_updated", { userId: storedUser?.userId || storedUser?.id || profile?.id });
     } catch (e) {
       showError("Profile Update Failed", e.message || "Failed to save profile changes.");
     }

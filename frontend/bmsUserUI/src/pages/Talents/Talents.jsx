@@ -34,6 +34,8 @@ import { getPublicLanguages } from "../../features/bms/api/languages/languagesAp
 import { getFullImageUrl } from "../../features/bms/api/media/portfolioApi";
 import { getStoredUser } from "../../features/bms/api/auth/authApi";
 import { showSuccess, showError } from "../../shared/utils/alert";
+import chatSocket from "../../features/bms/services/chatSocket";
+import { onLiveSync } from "../../shared/utils/liveSync";
 import "./talents.css";
 
 const CRAFT_TABS = [
@@ -104,9 +106,9 @@ export default function Talents() {
   }, [craftParam]);
 
   // Load database talents
-  const loadTalents = useCallback(async () => {
+  const loadTalents = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const data = await getTalentsDirectory({
         type: selectedCraft,
         query: searchQuery
@@ -127,14 +129,14 @@ export default function Talents() {
       setTalents(filtered);
     } catch (err) {
       console.warn("Error fetching talents directory:", err);
-      setTalents([]);
+      if (!silent) setTalents([]);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [selectedCraft, searchQuery, myUserId, myEmail]);
 
   useEffect(() => {
-    loadTalents();
+    loadTalents(false);
     getPublicLanguages()
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) {
@@ -142,6 +144,21 @@ export default function Talents() {
         }
       })
       .catch(() => {});
+  }, [loadTalents]);
+
+  useEffect(() => {
+    const unsubTopic = chatSocket.subscribeToTopic("/topic/profile-updates", () => {
+      loadTalents(true);
+    });
+    const unsubLive = onLiveSync(
+      ["profile_privacy_updated", "profile_updated", "profile_access_updated"],
+      () => loadTalents(true),
+      { pollIntervalMs: 8000, triggerOnFocus: true }
+    );
+    return () => {
+      unsubTopic();
+      unsubLive();
+    };
   }, [loadTalents]);
 
   // Handle switching craft tab
@@ -203,7 +220,7 @@ export default function Talents() {
       if (selectedAvailability === "Available for Shoot") {
         list = list.filter((t) => !t.isPrivate);
       } else if (selectedAvailability === "Verified Talents") {
-        list = list.filter((t) => t.fullName && t.email);
+        list = list.filter((t) => Boolean(t.fullName));
       }
     }
 
