@@ -1424,3 +1424,38 @@
 }
 
 
+
+/* ─── Mobile Phone 360px Overflow Hardening for Bookings ─── */
+@media (max-width: 768px) {
+  .bookings-page,
+  .bookings-two-col,
+  .bookings-left,
+  .bookings-right,
+  .bookings-stats-grid,
+  .bookings-filter-row,
+  .bookings-filter-dd-group,
+  .bookings-empty-state,
+  .opp-widget {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  .bookings-two-col {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .bookings-tabs-row {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex-wrap: wrap !important;
+    gap: 4px 6px !important;
+    overflow-x: visible !important;
+  }
+
+  .bookings-filter-row,
+  .bookings-filter-dd-group {
+    flex-wrap: wrap !important;
+  }
+}

@@ -151,8 +151,14 @@
   .msg-chat-header {
     padding: 10px 16px !important;
   }
+  .msg-header-avatar-wrap {
+    flex-shrink: 0 !important;
+  }
   .msg-header-avatar {
     width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    flex-shrink: 0 !important;
   }
   .msg-header-text h3 {
     font-size: 13px !important;

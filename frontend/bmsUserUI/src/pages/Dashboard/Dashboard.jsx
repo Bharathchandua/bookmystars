@@ -2733,6 +2733,7 @@ export default function Dashboard() {
                           background: "#f8fafc",
                           borderTop: "1.5px solid #f1f5f9",
                           display: "flex",
+                          flexWrap: "wrap",
                           alignItems: "center",
                           justifyContent: "space-between",
                           gap: "10px"
@@ -2749,7 +2750,7 @@ export default function Dashboard() {
                             </div>
                           </div>
 
-                          <div style={{ display: "flex", alignItems: "center", gap: "8px" }} onClick={(e) => e.stopPropagation()}>
+                          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", maxWidth: "100%" }} onClick={(e) => e.stopPropagation()}>
                             <button
                               type="button"
                               onClick={() => handleDeleteCasting(c)}
