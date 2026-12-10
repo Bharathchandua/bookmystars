@@ -1085,7 +1085,7 @@ export default function Header({
                   className="db-dropdown-item"
                   onClick={() => {
                     setShowProfileMenu(false);
-                    navigate("/profile?tab=overview");
+                    navigate("/settings");
                   }}
                 >
                   <Settings size={15} className="text-slate-400" />
@@ -1096,7 +1096,7 @@ export default function Header({
                   className="db-dropdown-item"
                   onClick={() => {
                     setShowProfileMenu(false);
-                    navigate("/profile?tab=availability");
+                    navigate("/settings?section=privacy");
                   }}
                 >
                   <Shield size={15} className="text-slate-400" />

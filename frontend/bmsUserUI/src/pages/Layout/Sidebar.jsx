@@ -37,7 +37,7 @@ export default function Sidebar({ isOpen, isPinned, onToggle, onHoverOpen, onHov
     { id: "marketing",     label: "Marketing",         icon: Megaphone,       path: "/marketing" },
     { id: "messages",      label: "Messages",          icon: MessageSquare,   path: "/messages" },
     { id: "contacts",      label: "Contacts",          icon: Users,           path: "/contacts" },
-    { id: "settings",      label: "Settings",          icon: Settings,        path: "/profile?tab=overview" },
+    { id: "settings",      label: "Settings",          icon: Settings,        path: "/settings" },
   ];
 
   const talentMenuItems = [
@@ -54,7 +54,7 @@ export default function Sidebar({ isOpen, isPinned, onToggle, onHoverOpen, onHov
     { id: "contacts",     label: "Contacts",           icon: Users,           path: "/contacts" },
     { id: "earnings",     label: "Earnings",            icon: DollarSign,      path: "/profile?tab=rates" },
     { id: "reviews",      label: "Reviews",             icon: Star,            path: "/profile?tab=reviews" },
-    { id: "settings",     label: "Settings",            icon: Settings,        path: "/profile?tab=overview" },
+    { id: "settings",     label: "Settings",            icon: Settings,        path: "/settings" },
   ];
 
   const menuItems = isPro ? proMenuItems : talentMenuItems;

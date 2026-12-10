@@ -27,6 +27,7 @@ import Calendar from "../pages/Calendar/Calendar.jsx";
 import Messages from "../pages/Messages/Messages.jsx";
 import Contacts from "../pages/Contacts/Contacts.jsx";
 import Talents from "../pages/Talents/Talents.jsx";
+import Settings from "../pages/Settings/Settings.jsx";
 
 import Podcast from "../components/Services/Podcast/Podcast.jsx";
 import OpportunitiesService from "../components/Services/Opportunities/Opportunities.jsx";
@@ -178,7 +179,7 @@ export default function UserRouter() {
         <Route path="/analytics" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
         <Route path="/earnings" element={<Navigate to="/profile?tab=rates" replace />} />
         <Route path="/reviews" element={<Navigate to="/profile?tab=reviews" replace />} />
-        <Route path="/settings" element={<Navigate to="/profile?tab=overview" replace />} />
+        <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
 
         {/* Public Services */}
         <Route path="/podcast" element={<Podcast />} />

@@ -648,10 +648,11 @@ public class AdminOperationsService {
         safeSqlUpdate("DELETE FROM audios WHERE user_id = ?", userId);
         safeSqlUpdate("DELETE FROM documents WHERE user_id = ?", userId);
 
-        // 12. Delete measurements, availabilities, and work experience
+        // 12. Delete measurements, availabilities, work experience, and user settings
         safeSqlUpdate("DELETE FROM measurements WHERE user_id = ?", userId);
         safeSqlUpdate("DELETE FROM availabilities WHERE user_id = ?", userId);
         safeSqlUpdate("DELETE FROM work_experience WHERE user_id = ?", userId);
+        safeSqlUpdate("DELETE FROM user_settings WHERE user_id = ?", userId);
 
         // 13. Delete profile skills & profiles
         safeSqlUpdate("DELETE FROM profile_skills WHERE profile_id IN (SELECT id FROM profiles WHERE user_id = ?)", userId);
