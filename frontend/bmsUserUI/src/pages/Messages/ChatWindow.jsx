@@ -16,6 +16,7 @@ import {
   getFullImageUrl 
 } from "../../features/bms/api";
 import { splitTextWithUrls, formatDurationSeconds } from "../../shared/utils/formatters";
+import CustomVideoPlayer from "../../components/common/CustomVideoPlayer";
 import CameraCaptureModal from "./CameraCaptureModal";
 
 const isYouTubeOrVimeo = (url) => {
@@ -2448,12 +2449,12 @@ export default function ChatWindow({
                             )}
                           </div>
                         ) : (
-                          <video 
-                            src={fullMediaUrl} 
-                            controls 
-                            playsInline 
-                            preload="metadata" 
-                            style={{ width: "100%", maxHeight: "260px", borderRadius: "10px", display: "block", background: "#000" }} 
+                          <CustomVideoPlayer
+                            src={fullMediaUrl}
+                            title={msg.fileName || "Video Message"}
+                            compact={true}
+                            maxHeight="260px"
+                            style={{ borderRadius: "10px" }}
                           />
                         )
                       )}
@@ -3258,10 +3259,12 @@ export default function ChatWindow({
                     style={{ maxHeight: "240px", maxWidth: "100%", objectFit: "contain", borderRadius: "12px", margin: "0 auto", display: "block" }} 
                   />
                 ) : currentFile.type.startsWith("video/") ? (
-                  <video 
-                    src={currentFile.previewUrl} 
-                    controls 
-                    style={{ maxHeight: "220px", width: "100%", borderRadius: "12px", background: "#000" }} 
+                  <CustomVideoPlayer
+                    src={currentFile.previewUrl}
+                    title={currentFile.name || "Video Preview"}
+                    compact={true}
+                    maxHeight="220px"
+                    style={{ borderRadius: "12px" }}
                   />
                 ) : currentFile.type.startsWith("audio/") ? (
                   <div style={{ padding: "20px 0", width: "100%" }}>

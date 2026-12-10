@@ -9,6 +9,7 @@ import { getStoredUser } from "../../features/bms/api/auth/authApi";
 import { showSuccess, showError, showWarning, confirmDelete } from "../../shared/utils/alert";
 import { emitLiveSync } from "../../shared/utils/liveSync";
 import EditOpportunityModal from "./EditOpportunityModal";
+import CustomVideoPlayer from "../../components/common/CustomVideoPlayer";
 import "./opportunities.css";
 
 export default function OpportunityDetailModal({ opp, onClose, onUpdateBookingStatus, onOpenCompanyDossier }) {
@@ -233,11 +234,10 @@ export default function OpportunityDetailModal({ opp, onClose, onUpdateBookingSt
                 <div style={{ padding: "8px 14px", background: "linear-gradient(90deg, #1e1b4b, #831843)", color: "#fdf2f8", fontSize: "12px", fontWeight: "800", display: "flex", alignItems: "center", gap: "6px" }}>
                   <span>🎬</span> Audition Reference Reel / Monologue Video
                 </div>
-                <video
-                  controls
-                  playsInline
+                <CustomVideoPlayer
                   src={currentOpp.videoUrl.startsWith("http") ? currentOpp.videoUrl : getFullImageUrl(currentOpp.videoUrl)}
-                  style={{ width: "100%", maxHeight: "280px", objectFit: "contain", display: "block", background: "#000000" }}
+                  title={currentOpp.title || "Audition Reference Reel"}
+                  maxHeight="280px"
                 />
               </div>
             )}

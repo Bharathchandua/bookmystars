@@ -11,6 +11,7 @@
 import React, { useState } from "react";
 import About from "./About.jsx";
 import PortfolioHighlights from "./PortfolioHighlights.jsx";
+import CustomVideoPlayer from "../../components/common/CustomVideoPlayer";
 import { Star, Play, Briefcase, Video, X, ExternalLink, Film } from "lucide-react";
 import { getFullImageUrl } from "../../features/bms/api/media/portfolioApi";
 
@@ -444,11 +445,13 @@ export default function OverviewTab({
                   allowFullScreen
                 />
               ) : (
-                <video
+                <CustomVideoPlayer
                   src={getFullImageUrl(playingVideo.videoUrl)}
-                  controls
-                  autoPlay
-                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                  poster={getVideoThumbnail(playingVideo)}
+                  title={playingVideo.title || "Showreel / Video"}
+                  autoPlay={true}
+                  maxHeight="48vh"
+                  style={{ height: "100%" }}
                 />
               )}
             </div>

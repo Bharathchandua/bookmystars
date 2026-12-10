@@ -13,6 +13,8 @@ import { getStoredUser } from "../../features/bms/api/auth/authApi";
 import { getFullImageUrl } from "../../features/bms/api/media/portfolioApi";
 import { showSuccess, showError, showWarning } from "../../shared/utils/alert";
 import { getPublicProfileUrl } from "../../shared/utils/formatters";
+import CustomVideoPlayer from "../../components/common/CustomVideoPlayer";
+import { openDocumentFile, downloadDocumentFile } from "../../features/bms/api/media/documentApi";
 import chatSocket from "../../features/bms/services/chatSocket";
 import { onLiveSync } from "../../shared/utils/liveSync";
 import ConnectRequestModal from "../Talents/ConnectRequestModal.jsx";
@@ -778,15 +780,32 @@ export default function PublicProfile() {
                       <span style={{ fontSize: "11px", color: "#64748b" }}>{doc.category}</span>
                     </div>
                   </div>
-                  <a
-                    href={getFullImageUrl(doc.fileUrl)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    download
-                    style={{ background: "#fdf2f8", color: "#e91e8c", border: "1px solid #fbcfe8", padding: "6px 12px", borderRadius: "6px", fontSize: "12px", fontWeight: "700", textDecoration: "none", display: "flex", alignItems: "center", gap: "4px" }}
-                  >
-                    <Download size={13} /> Download
-                  </a>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openDocumentFile(doc, {
+                          publicIdentifier: routeIdentifier || resolvedSlug || resolvedUserId,
+                          previewAs: previewVisitorMode ? "visitor" : undefined,
+                        })
+                      }
+                      style={{ background: "#fdf2f8", color: "#e91e8c", border: "1px solid #fbcfe8", padding: "6px 10px", borderRadius: "6px", fontSize: "12px", fontWeight: "700", cursor: "pointer", display: "flex", alignItems: "center", gap: "4px" }}
+                    >
+                      <ExternalLink size={13} /> Open
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadDocumentFile(doc, {
+                          publicIdentifier: routeIdentifier || resolvedSlug || resolvedUserId,
+                          previewAs: previewVisitorMode ? "visitor" : undefined,
+                        })
+                      }
+                      style={{ background: "#f8fafc", color: "#334155", border: "1px solid #e2e8f0", padding: "6px 10px", borderRadius: "6px", fontSize: "12px", fontWeight: "700", cursor: "pointer", display: "flex", alignItems: "center", gap: "4px" }}
+                    >
+                      <Download size={13} /> Download
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -916,15 +935,13 @@ export default function PublicProfile() {
                   allowFullScreen
                 />
               ) : activeVideo.videoUrl ? (
-                <video
-                  controls
-                  autoPlay
+                <CustomVideoPlayer
                   src={activeVideo.videoUrl}
                   poster={activeVideo.thumb}
-                  style={{ width: "100%", maxHeight: "70vh", outline: "none" }}
-                >
-                  Your browser does not support the video tag.
-                </video>
+                  title={activeVideo.title || "Showreel"}
+                  autoPlay={true}
+                  maxHeight="66vh"
+                />
               ) : (
                 <p style={{ color: "#fff" }}>Video link unavailable</p>
               )}

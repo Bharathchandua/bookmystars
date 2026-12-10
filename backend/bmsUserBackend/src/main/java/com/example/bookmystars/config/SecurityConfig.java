@@ -110,6 +110,7 @@ public class SecurityConfig {
                                 "/api/public/**",
                                 "/api/marketing/**",
                                 "/api/profile/public/**",
+                                "/api/profile/documents/public/**",
                                 "/api/profile/access-request/**",
                                 "/api/professional/castings/public",
                                 "/api/professional/talents",

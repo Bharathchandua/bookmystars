@@ -43,14 +43,19 @@ public class FileValidationUtil {
 
     // Allowed document extensions and MIME types
     private static final List<String> ALLOWED_DOCUMENT_EXTENSIONS = Arrays.asList(
-            ".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png"
+            ".pdf", ".doc", ".docx", ".ppt", ".pptx", ".txt", ".jpg", ".jpeg", ".png", ".webp"
     );
     private static final List<String> ALLOWED_DOCUMENT_MIMES = Arrays.asList(
             "application/pdf",
             "application/msword",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.ms-powerpoint",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "text/plain",
             "image/jpeg",
-            "image/png"
+            "image/png",
+            "image/webp",
+            "application/octet-stream"
     );
 
     /**
@@ -155,11 +160,12 @@ public class FileValidationUtil {
 
         if (!ALLOWED_DOCUMENT_EXTENSIONS.contains(ext)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Invalid document format (" + ext + "). Allowed formats: PDF, DOC, DOCX, JPG, PNG.");
+                    "Invalid document format (" + ext + "). Allowed formats: PDF, DOC, DOCX, PPT, PPTX, TXT, JPG, PNG, WEBP.");
         }
 
         String contentType = file.getContentType();
-        if (contentType != null && !ALLOWED_DOCUMENT_MIMES.contains(contentType.toLowerCase(Locale.ROOT))) {
+        if (contentType != null && !contentType.isBlank()
+                && !ALLOWED_DOCUMENT_MIMES.contains(contentType.toLowerCase(Locale.ROOT))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "MIME type mismatch for document: " + contentType);
         }

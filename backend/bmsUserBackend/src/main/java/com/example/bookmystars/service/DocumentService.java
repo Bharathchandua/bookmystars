@@ -36,6 +36,7 @@ public class DocumentService {
     private final AdminUserRepository adminUserRepository;
     private final UserDocumentRepository userDocumentRepository;
     private final com.example.bookmystars.security.AdminSecurityService adminSecurityService;
+    private final ProfileService profileService;
     private Path uploadDirectory;
 
     private Path getUploadDirectory() {
@@ -132,6 +133,32 @@ public class DocumentService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied: you do not have permission to view this document.");
         }
 
+        return resolveSafeDocumentResource(doc);
+    }
+
+    public Resource loadPublicPortfolioDocument(
+            org.springframework.security.core.Authentication auth,
+            String identifier,
+            String viewerEmail,
+            String previewAs,
+            Long documentId) throws IOException {
+        com.example.bookmystars.dto.PublicProfileResponse publicProfile =
+                profileService.getPublicProfileByIdentifier(identifier, auth, viewerEmail, previewAs);
+
+        boolean allowedDoc = publicProfile != null
+                && publicProfile.getDocuments() != null
+                && publicProfile.getDocuments().stream().anyMatch(d -> documentId.equals(d.getId()));
+
+        if (!allowedDoc) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Document is not publicly accessible.");
+        }
+
+        UserDocument doc = userDocumentRepository.findById(documentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found"));
+        return resolveSafeDocumentResource(doc);
+    }
+
+    private Resource resolveSafeDocumentResource(UserDocument doc) throws IOException {
         String fileUrl = doc.getFileUrl();
         if (fileUrl == null || fileUrl.isBlank()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Document file URL is empty.");

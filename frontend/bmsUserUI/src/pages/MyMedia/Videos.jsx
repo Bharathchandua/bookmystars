@@ -1,4 +1,5 @@
 import PagesButton from "../common/PagesButton";
+import CustomVideoPlayer from "../../components/common/CustomVideoPlayer";
 import { useState } from "react";
 import { Play, MoreVertical, Trash2, Download, Plus } from "lucide-react";
 import { confirmDelete } from "../../shared/utils/alert";
@@ -147,7 +148,7 @@ export default function Videos({ videos, onUploadClick, onDeleteVideo }) {
               <h3>{playingVideo.title || "Video Player"}</h3>
               <PagesButton className="mm-video-modal-close" onClick={() => setPlayingVideo(null)}>&times;</PagesButton>
             </div>
-            <div className="mm-video-player" style={{ backgroundColor: "#000", minHeight: "320px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div className="mm-video-player" style={{ backgroundColor: "#000", display: "flex", flexDirection: "column" }}>
               {playingVideo.videoUrl && (playingVideo.videoUrl.includes("youtube.com") || playingVideo.videoUrl.includes("youtu.be")) ? (
                 <iframe
                   src={getYoutubeEmbedUrl(playingVideo.videoUrl)}
@@ -157,15 +158,14 @@ export default function Videos({ videos, onUploadClick, onDeleteVideo }) {
                   allowFullScreen
                 />
               ) : playingVideo.videoUrl ? (
-                <video
-                  controls
-                  autoPlay
+                <CustomVideoPlayer
                   src={playingVideo.videoUrl}
                   poster={playingVideo.thumb}
-                  style={{ width: "100%", maxHeight: "65vh", outline: "none" }}
-                >
-                  Your browser does not support the video tag.
-                </video>
+                  title={playingVideo.title || "Uploaded Video"}
+                  autoPlay={true}
+                  maxHeight="54vh"
+                  style={{ borderRadius: 0, border: "none" }}
+                />
               ) : (
                 <p style={{ color: "#fff" }}>No video URL available</p>
               )}

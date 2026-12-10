@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import CustomVideoPlayer from "./common/CustomVideoPlayer";
 import {
   X,
   Building2,
@@ -556,11 +557,11 @@ export default function PublicCompanyShowcaseModal({
 
               <div className="flex items-center justify-center bg-black min-h-[300px] max-h-[75vh]">
                 {activeMediaItem.mediaType === "VIDEO" ? (
-                  <video
+                  <CustomVideoPlayer
                     src={activeMediaItem.mediaUrl}
-                    controls
-                    autoPlay
-                    className="w-full max-h-[75vh] object-contain"
+                    title={activeMediaItem.title || "Showcase Video"}
+                    autoPlay={true}
+                    maxHeight="72vh"
                   />
                 ) : (
                   <img

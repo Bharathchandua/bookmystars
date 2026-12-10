@@ -1,11 +1,14 @@
 package com.example.bookmystars.security;
 
+import com.example.bookmystars.dto.DocumentResponse;
+import com.example.bookmystars.dto.PublicProfileResponse;
 import com.example.bookmystars.model.User;
 import com.example.bookmystars.model.UserDocument;
 import com.example.bookmystars.repository.AdminUserRepository;
 import com.example.bookmystars.repository.UserDocumentRepository;
 import com.example.bookmystars.repository.UserRepository;
 import com.example.bookmystars.service.DocumentService;
+import com.example.bookmystars.service.ProfileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,6 +50,9 @@ class DocumentSecurityTest {
 
     @Mock
     private AdminSecurityService adminSecurityService;
+
+    @Mock
+    private ProfileService profileService;
 
     @InjectMocks
     private DocumentService documentService;
@@ -151,5 +157,50 @@ class DocumentSecurityTest {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> documentService.loadDocumentAsResource(auth, officerEmail, 4L));
         assertTrue(ex.getStatusCode().value() == 400 || ex.getStatusCode().value() == 403);
+    }
+
+    @Test
+    @DisplayName("Public portfolio resume is served cleanly only when included in unlocked public profile")
+    void publicPortfolioDocument_servedForUnlockedPublicProfile() throws IOException {
+        Path testFile = tempUploadDir.resolve("resume_10.pdf");
+        Files.writeString(testFile, "Resume PDF content");
+
+        User talentUser = User.builder().id(10L).email("actor@bookmystars.com").build();
+        UserDocument doc = UserDocument.builder()
+                .id(10L)
+                .user(talentUser)
+                .title("Acting Resume")
+                .category("Resume / CV")
+                .fileUrl("/uploads/documents/resume_10.pdf")
+                .build();
+
+        PublicProfileResponse publicResp = PublicProfileResponse.builder()
+                .isPrivate(false)
+                .accessStatus("PUBLIC")
+                .documents(List.of(DocumentResponse.builder().id(10L).title("Acting Resume").build()))
+                .build();
+
+        when(profileService.getPublicProfileByIdentifier("actor-slug", null, null, null)).thenReturn(publicResp);
+        when(userDocumentRepository.findById(10L)).thenReturn(Optional.of(doc));
+
+        Resource resource = documentService.loadPublicPortfolioDocument(null, "actor-slug", null, null, 10L);
+        assertNotNull(resource);
+        assertTrue(resource.exists());
+    }
+
+    @Test
+    @DisplayName("Private KYC document or locked profile document is blocked on public endpoint")
+    void publicPortfolioDocument_rejectsExcludedOrKycDocument() {
+        PublicProfileResponse publicResp = PublicProfileResponse.builder()
+                .isPrivate(false)
+                .accessStatus("PUBLIC")
+                .documents(List.of())
+                .build();
+
+        when(profileService.getPublicProfileByIdentifier("actor-slug", null, null, null)).thenReturn(publicResp);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> documentService.loadPublicPortfolioDocument(null, "actor-slug", null, null, 999L));
+        assertEquals(403, ex.getStatusCode().value());
     }
 }

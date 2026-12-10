@@ -11,6 +11,7 @@ import {
 import { getPublicUserProfile } from "../../features/bms/api/profile/profileApi";
 import { getFullImageUrl } from "../../features/bms/api/media/portfolioApi";
 import { getPublicProfileUrl } from "../../shared/utils/formatters";
+import CustomVideoPlayer from "../../components/common/CustomVideoPlayer";
 
 function getYoutubeEmbedUrl(url) {
   if (!url) return "";
@@ -571,21 +572,23 @@ export default function TalentWorkModal({ isOpen, onClose, talent, onOpenBooking
                 <X size={18} />
               </button>
             </div>
-            <div style={{ position: "relative", paddingBottom: "56.25%", height: 0 }}>
+            <div style={{ position: "relative" }}>
               {activeVideo.videoUrl?.includes("youtube") || activeVideo.videoUrl?.includes("youtu.be") ? (
-                <iframe
-                  src={getYoutubeEmbedUrl(activeVideo.videoUrl)}
-                  title={activeVideo.title}
-                  style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", border: "none" }}
-                  allow="autoplay; encrypted-media; picture-in-picture"
-                  allowFullScreen
-                />
+                <div style={{ position: "relative", paddingBottom: "56.25%", height: 0 }}>
+                  <iframe
+                    src={getYoutubeEmbedUrl(activeVideo.videoUrl)}
+                    title={activeVideo.title}
+                    style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", border: "none" }}
+                    allow="autoplay; encrypted-media; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
               ) : (
-                <video
+                <CustomVideoPlayer
                   src={getFullImageUrl(activeVideo.videoUrl)}
-                  controls
-                  autoPlay
-                  style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
+                  title={activeVideo.title || "Showreel"}
+                  autoPlay={true}
+                  maxHeight="62vh"
                 />
               )}
             </div>

@@ -27,6 +27,7 @@ import {
   getMyDocuments,
   uploadDocumentFile,
   deleteDocument,
+  openDocumentFile,
   getShareProfileData,
   getFullImageUrl,
   getStoredUser
@@ -726,27 +727,15 @@ export default function MyMedia() {
                         <PagesButton className="mm-view-all-btn" onClick={() => setActiveTab("documents")}>View All</PagesButton>
                       </div>
                     )}
-                    <div className="mm-docs-grid">
-                      {fDocs.map(doc => (
-                        <div key={doc.id} className="mm-doc-card">
-                          <div className="mm-doc-top">
-                            <div className={docIconClass(doc.format)}>{doc.format}</div>
-                            <PagesButton className="mm-doc-menu" onClick={async (e) => { e.stopPropagation(); const confirmed = await confirmDelete(`"${doc.title}"`); if (confirmed) delDoc(doc.id); }} title="Delete">
-                              <Trash2 size={14} />
-                            </PagesButton>
-                          </div>
-                          <div className="mm-doc-details">
-                            <p className="mm-doc-title">{doc.title}</p>
-                            <span className="mm-doc-date">{doc.date}</span>
-                          </div>
-                        </div>
-                      ))}
-                      <div className="mm-doc-upload-card" onClick={() => { setUploadType("document"); setShowUpload(true); }}>
-                        <div className="mm-upload-plus"><Plus size={18} /></div>
-                        <p className="mm-upload-title">Upload Documents</p>
-                        <p className="mm-upload-sub">PDF, DOCX, PPTX</p>
-                      </div>
-                    </div>
+                    <DocumentsSection
+                      documents={activeTab === "all" ? fDocs.slice(0, 4) : fDocs}
+                      onUploadClick={() => { setUploadType("document"); setShowUpload(true); }}
+                      onDeleteDocument={async (id) => {
+                        const targetDoc = documents.find(d => d.id === id);
+                        const confirmed = await confirmDelete(`"${targetDoc?.title || "this document"}"`);
+                        if (confirmed) delDoc(id);
+                      }}
+                    />
                   </div>
                 )}
               </>
@@ -772,7 +761,15 @@ export default function MyMedia() {
                       ...((activeTab === "all" || activeTab === "audios") ? fAudios.map(a => ({ ...a, kind: "audio", title: a.title, size: a.sizeStr })) : []),
                       ...((activeTab === "all" || activeTab === "documents") ? fDocs.map(d => ({ ...d, kind: "document", title: d.title, size: d.sizeStr })) : []),
                     ].map(f => (
-                      <tr key={f.id}>
+                      <tr
+                        key={`${f.kind}-${f.id}`}
+                        style={f.kind === "document" ? { cursor: "pointer" } : undefined}
+                        onClick={() => {
+                          if (f.kind === "document") {
+                            openDocumentFile(f).catch((err) => showError("Open Failed", err?.message || "Could not open document."));
+                          }
+                        }}
+                      >
                         <td>
                           <div className="mm-list-file-cell">
                             <div className={`mm-list-icon ${f.kind === "photo" ? "p" : f.kind === "video" ? "v" : f.kind === "audio" ? "a" : "d"}`}>
@@ -1021,7 +1018,7 @@ export default function MyMedia() {
                       ref={fileRef}
                       style={{ display: "none" }}
                       onChange={handleFileChange}
-                      accept={uploadType === "photo" ? "image/*" : uploadType === "video" ? "video/*" : uploadType === "audio" ? "audio/*" : ".pdf,.docx,.doc,.pptx"}
+                      accept={uploadType === "photo" ? "image/*" : uploadType === "video" ? "video/*" : uploadType === "audio" ? "audio/*" : ".pdf,.doc,.docx,.ppt,.pptx,.txt,.jpg,.jpeg,.png,.webp"}
                     />
                   </div>
                 )}

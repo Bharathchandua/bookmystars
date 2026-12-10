@@ -61,23 +61,55 @@ public class DocumentController {
     @Operation(summary = "Securely view or download a private document (restricted to owner or admin)")
     public ResponseEntity<Resource> viewDocument(
             Authentication authentication,
-            @PathVariable Long id) throws IOException {
+            @PathVariable Long id,
+            @RequestParam(value = "download", required = false, defaultValue = "false") boolean download) throws IOException {
 
         String email = authentication != null ? authentication.getName() : "";
         Resource resource = documentService.loadDocumentAsResource(authentication, email, id);
+        return buildResourceResponse(resource, download);
+    }
 
+    @GetMapping("/public/{identifier}/view/{id}")
+    @Operation(summary = "View or download a non-KYC portfolio document on an accessible talent public profile")
+    public ResponseEntity<Resource> viewPublicDocument(
+            Authentication authentication,
+            @PathVariable String identifier,
+            @PathVariable Long id,
+            @RequestParam(value = "viewerEmail", required = false) String viewerEmail,
+            @RequestParam(value = "previewAs", required = false) String previewAs,
+            @RequestParam(value = "download", required = false, defaultValue = "false") boolean download) throws IOException {
+
+        Resource resource = documentService.loadPublicPortfolioDocument(authentication, identifier, viewerEmail, previewAs, id);
+        return buildResourceResponse(resource, download);
+    }
+
+    private ResponseEntity<Resource> buildResourceResponse(Resource resource, boolean download) {
+        String filename = resource.getFilename() != null ? resource.getFilename() : "document";
+        String lower = filename.toLowerCase(java.util.Locale.ROOT);
         String contentType = "application/octet-stream";
-        if (resource.getFilename() != null && resource.getFilename().toLowerCase().endsWith(".pdf")) {
+        if (lower.endsWith(".pdf")) {
             contentType = "application/pdf";
-        } else if (resource.getFilename() != null && (resource.getFilename().toLowerCase().endsWith(".jpg") || resource.getFilename().toLowerCase().endsWith(".jpeg"))) {
+        } else if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
             contentType = "image/jpeg";
-        } else if (resource.getFilename() != null && resource.getFilename().toLowerCase().endsWith(".png")) {
+        } else if (lower.endsWith(".png")) {
             contentType = "image/png";
+        } else if (lower.endsWith(".webp")) {
+            contentType = "image/webp";
+        } else if (lower.endsWith(".txt")) {
+            contentType = "text/plain";
+        } else if (lower.endsWith(".doc")) {
+            contentType = "application/msword";
+        } else if (lower.endsWith(".docx")) {
+            contentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        } else if (lower.endsWith(".ppt")) {
+            contentType = "application/vnd.ms-powerpoint";
+        } else if (lower.endsWith(".pptx")) {
+            contentType = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
         }
-
+        String dispositionType = download ? "attachment" : "inline";
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, dispositionType + "; filename=\"" + filename + "\"")
                 .body(resource);
     }
 

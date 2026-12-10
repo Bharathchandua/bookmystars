@@ -4,6 +4,7 @@
    ─────────────────────────────────────────────────────────── */
 
 import PagesButton from "../common/PagesButton";
+import CustomVideoPlayer from "../../components/common/CustomVideoPlayer";
 import { useState, useEffect, useRef } from "react";
 import {
   Star,
@@ -2319,10 +2320,11 @@ export function VideosTab() {
               {/* Video Player Preview if selected */}
               {filePreviewUrl && (
                 <div style={{ marginTop: "10px", borderRadius: "10px", overflow: "hidden", border: "1px solid #e2e8f0", background: "#000" }}>
-                  <video
+                  <CustomVideoPlayer
                     src={filePreviewUrl}
-                    controls
-                    style={{ width: "100%", maxHeight: "170px", objectFit: "contain", display: "block" }}
+                    title="Upload Preview"
+                    compact={true}
+                    maxHeight="170px"
                   />
                 </div>
               )}
@@ -2468,11 +2470,13 @@ export function VideosTab() {
                 allowFullScreen
               />
             ) : (
-              <video
+              <CustomVideoPlayer
                 src={getFullImageUrl(playingVideo.videoUrl)}
-                controls
-                autoPlay
-                style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                poster={getTabVideoThumb(playingVideo)}
+                title={playingVideo.title || "Uploaded Video"}
+                autoPlay={true}
+                maxHeight="48vh"
+                style={{ height: "100%" }}
               />
             )}
           </div>
