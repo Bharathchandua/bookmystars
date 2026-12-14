@@ -2498,25 +2498,6 @@ export function VideosTab() {
 }
 
 /* ══════════════════════════════════════════════════
-   REVIEWS TAB (Dynamic — no fake reviews)
-══════════════════════════════════════════════════ */
-export function ReviewsTab() {
-  return (
-    <div className="rev-container">
-      <div className="wexp-header">
-        <h2 className="ptab-title">Client Reviews & Testimonials</h2>
-        <p className="ptab-subtitle">Verified feedback from directors, photographers, and casting agencies</p>
-      </div>
-      <div style={{ textAlign: "center", padding: "50px 20px", background: "#f8fafc", borderRadius: "14px", border: "1px dashed #cbd5e1" }}>
-        <Star size={40} color="#94a3b8" style={{ marginBottom: "12px" }} />
-        <h4 style={{ fontSize: "16px", color: "#334155", fontWeight: "700", margin: "0 0 6px 0" }}>No Reviews Yet</h4>
-        <p style={{ fontSize: "13px", color: "#64748b", margin: 0 }}>Reviews will automatically be added here as you complete bookings and projects through Book My Stars.</p>
-      </div>
-    </div>
-  );
-}
-
-/* ══════════════════════════════════════════════════
    RATES TAB
 ══════════════════════════════════════════════════ */
 export { RatesTab } from "./RatesTab.jsx";

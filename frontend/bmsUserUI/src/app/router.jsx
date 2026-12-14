@@ -12,6 +12,7 @@ import MediaSection from "../components/MediaSection.jsx";
 import BottomServices from "../components/BottomServices.jsx";
 import CTA from "../components/CTA.jsx";
 import Footer from "../components/Footer.jsx";
+import FloatingContactActions from "../components/FloatingContactActions.jsx";
 
 import SignIn from "../components/ClientPartner/SignIn.jsx";
 import JoinFree from "../components/ClientPartner/JoinFree.jsx";
@@ -73,6 +74,7 @@ function HomePage() {
         <CTA />
       </main>
       <Footer />
+      <FloatingContactActions />
     </>
   );
 }
@@ -177,8 +179,6 @@ export default function UserRouter() {
         <Route path="/talents" element={<ProtectedRoute><Talents /></ProtectedRoute>} />
         <Route path="/contacts" element={<ProtectedRoute><Contacts /></ProtectedRoute>} />
         <Route path="/analytics" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-        <Route path="/earnings" element={<Navigate to="/profile?tab=rates" replace />} />
-        <Route path="/reviews" element={<Navigate to="/profile?tab=reviews" replace />} />
         <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
 
         {/* Public Services */}

@@ -5,7 +5,7 @@ import AppLayout from "../Layout/AppLayout.jsx";
 import About from "./About.jsx";
 import OverviewTab from "./OverviewTab.jsx";
 import AvailabilityTab from "./AvailabilityTab.jsx";
-import { PortfolioTab, WorkExperienceTab, MeasurementsTab, VideosTab, ReviewsTab, RatesTab } from "./ProfileTabs.jsx";
+import { PortfolioTab, WorkExperienceTab, MeasurementsTab, VideosTab, RatesTab } from "./ProfileTabs.jsx";
 import CropPhotoModal from "./CropPhotoModal.jsx";
 import "./profile.css";
 import "./profile-mobile.css";
@@ -53,7 +53,7 @@ import {
 import { getPublicProfileUrl } from "../../shared/utils/formatters";
 import { emitLiveSync, onLiveSync } from "../../shared/utils/liveSync";
 
-const TABS = ["Overview", "Portfolio", "Work Experience", "Measurements", "Videos", "Reviews", "Availability", "Rates"];
+const TABS = ["Overview", "Portfolio", "Work Experience", "Measurements", "Videos", "Availability", "Rates"];
 
 /* ── Reusable StarRating ── */
 function StarRating({ rating, size = 14 }) {
@@ -930,7 +930,7 @@ export default function Profile() {
   const searchParams = new URLSearchParams(location.search);
   const requestedTab = (searchParams.get("tab") || location.state?.tab || "").toLowerCase();
   
-  const VALID_TABS = ["overview", "portfolio", "work-experience", "measurements", "videos", "reviews", "availability", "rates"];
+  const VALID_TABS = ["overview", "portfolio", "work-experience", "measurements", "videos", "availability", "rates"];
   const initialActive = VALID_TABS.includes(requestedTab) ? requestedTab : "overview";
 
   const [activeTab, setActiveTab] = useState(initialActive);
@@ -2209,7 +2209,6 @@ export default function Profile() {
                 measurements={measurements}
                 experiences={experiences}
                 videos={videos}
-                reviews={[]}
                 onNavigateTab={(tab) => setActiveTab(tab)}
               />
             )}
@@ -2234,9 +2233,6 @@ export default function Profile() {
 
             {/* Videos Tab */}
             {activeTab === "videos" && <VideosTab />}
-
-            {/* Reviews Tab */}
-            {activeTab === "reviews" && <ReviewsTab />}
 
             {/* Rates Tab */}
             {activeTab === "rates" && (

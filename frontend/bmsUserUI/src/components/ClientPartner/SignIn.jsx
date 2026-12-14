@@ -80,7 +80,7 @@ export default function SignIn() {
         }
       }
 
-      if (email.toLowerCase().includes("@bookmystars.com") || email.toLowerCase().includes("admin") || email.toLowerCase().includes("staff")) {
+      if (!isMismatchOrPending && (email.toLowerCase().startsWith("admin") || email.toLowerCase().includes(".admin@") || email.toLowerCase().startsWith("staff"))) {
         setError("admin_hint");
       } else if (rawMsg.toLowerCase().includes("internal server error") || !rawMsg) {
         setError("Invalid email or password. Please check your credentials.");

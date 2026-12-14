@@ -5,14 +5,13 @@
    - Measurements with body silhouette & specs (no fake defaults)
    - Work Experience with real user experiences (no fake brands)
    - Videos with real user showreels (no stock placeholders)
-   - Client Reviews (no fake reviewers or scores)
    ─────────────────────────────────────────────────────────── */
 
 import React, { useState } from "react";
 import About from "./About.jsx";
 import PortfolioHighlights from "./PortfolioHighlights.jsx";
 import CustomVideoPlayer from "../../components/common/CustomVideoPlayer";
-import { Star, Play, Briefcase, Video, X, ExternalLink, Film } from "lucide-react";
+import { Play, Briefcase, Video, X, ExternalLink, Film } from "lucide-react";
 import { getFullImageUrl } from "../../features/bms/api/media/portfolioApi";
 
 function getVideoThumbnail(v) {
@@ -35,7 +34,6 @@ export default function OverviewTab({
   measurements = {},
   experiences = [],
   videos = [],
-  reviews = [],
   onNavigateTab,
   onEditBio
 }) {
@@ -329,66 +327,6 @@ export default function OverviewTab({
           )}
         </div>
 
-      </div>
-
-      {/* ══ ROW 3: CLIENT REVIEWS (FULL WIDTH) ══ */}
-      <div className="prof-reviews-section">
-        <div className="prof-sec-header">
-          <h3 className="prof-sec-title">Client Reviews</h3>
-          <button
-            type="button"
-            className="prof-view-all-link"
-            onClick={() => onNavigateTab("reviews")}
-          >
-            View All Reviews →
-          </button>
-        </div>
-
-        {reviews && reviews.length > 0 ? (
-          <div className="prof-reviews-layout">
-            {/* Big Rating Block */}
-            <div className="prof-rating-summary">
-              <span className="prof-rating-big">
-                {(reviews.reduce((acc, r) => acc + (r.rating || 5), 0) / reviews.length).toFixed(1)}
-              </span>
-              <div style={{ display: "flex", gap: "2px", color: "#f59e0b" }}>
-                {[1, 2, 3, 4, 5].map(i => (
-                  <Star key={i} size={15} fill="#f59e0b" color="#f59e0b" />
-                ))}
-              </div>
-            </div>
-
-            {/* Review Cards Grid */}
-            <div className="prof-reviews-grid">
-              {reviews.map((rev, i) => (
-                <div key={i} className="prof-review-card">
-                  <div className="prof-review-top">
-                    {rev.avatar && <img src={rev.avatar} alt={rev.name} className="prof-reviewer-img" />}
-                    <div className="prof-reviewer-info">
-                      <span className="prof-reviewer-name">{rev.name}</span>
-                      <span className="prof-reviewer-role">{rev.role}</span>
-                    </div>
-                    <div className="prof-review-stars">
-                      {[...Array(Math.floor(rev.rating || 5))].map((_, starIdx) => (
-                        <Star key={starIdx} size={12} fill="#f59e0b" color="#f59e0b" />
-                      ))}
-                      <span className="prof-rev-score">{rev.rating || 5}</span>
-                    </div>
-                  </div>
-                  {rev.comment && <p className="prof-rev-text">{rev.comment}</p>}
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div style={{ textAlign: "center", padding: "36px 20px", background: "#f8fafc", borderRadius: "12px", border: "1px dashed #cbd5e1" }}>
-            <Star size={32} color="#94a3b8" style={{ marginBottom: "8px" }} />
-            <h4 style={{ fontSize: "15px", color: "#334155", fontWeight: "700", margin: "0 0 4px 0" }}>No Client Reviews Yet</h4>
-            <p style={{ fontSize: "12.5px", color: "#64748b", margin: 0 }}>
-              Reviews and ratings from verified clients will appear here once you complete bookings and projects.
-            </p>
-          </div>
-        )}
       </div>
 
       {/* Video Playback Modal */}

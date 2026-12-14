@@ -2,7 +2,7 @@
  * BookMyStars Admin Portal - Central Backend Configuration
  * Change BACKEND_ENV to 'local' or 'cloud' to switch the entire application backend.
  */
-export const BACKEND_ENV = 'cloud'; // 'local' | 'cloud'
+export const BACKEND_ENV = 'local'; // 'local' | 'cloud'
 
 const DIRECT_CLOUD_ORIGIN = 'https://bookmystarsproduct.cloudjiffy.net';
 const isLocalHost =

@@ -13,8 +13,6 @@ import {
   MessageSquare,
   Users,
   BarChart2,
-  DollarSign,
-  Star,
   Settings,
   ChevronLeft,
   ChevronRight,
@@ -52,8 +50,6 @@ export default function Sidebar({ isOpen, isPinned, onToggle, onHoverOpen, onHov
     { id: "messages",     label: "Messages",            icon: MessageSquare,   path: "/messages" },
     { id: "talents",      label: "Talent Search",       icon: Users,           path: "/talents" },
     { id: "contacts",     label: "Contacts",           icon: Users,           path: "/contacts" },
-    { id: "earnings",     label: "Earnings",            icon: DollarSign,      path: "/profile?tab=rates" },
-    { id: "reviews",      label: "Reviews",             icon: Star,            path: "/profile?tab=reviews" },
     { id: "settings",     label: "Settings",            icon: Settings,        path: "/settings" },
   ];
 
